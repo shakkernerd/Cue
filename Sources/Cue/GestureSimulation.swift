@@ -24,9 +24,11 @@ final class GestureSimulation {
             do {
                 // Show the centered cursor for a frame before starting, including on replay.
                 try await Task.sleep(for: .milliseconds(70))
+                try Task.checkCancellation()
                 phase = .pushing
                 try await Task.sleep(for: .seconds(Self.travelTime))
 
+                try Task.checkCancellation()
                 let layout = DisplayLayout(frames: [CGRect(x: 0, y: 0, width: 101, height: 101)])
                 let center = CGPoint(x: 50, y: 50)
                 let edge = rule.trigger.edge
@@ -38,6 +40,7 @@ final class GestureSimulation {
                 guard let pending = engine.pending else { phase = .missed; return }
                 phase = .dwelling
                 try await Task.sleep(for: .seconds(pending.deadline))
+                try Task.checkCancellation()
                 let match = engine.deadlineReached(location: point, modifiers: rule.trigger.modifiers,
                                                    layout: layout, time: pending.deadline)
                 phase = match == rule ? .matched : .missed

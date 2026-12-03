@@ -1,5 +1,6 @@
 @testable import Cue
 import CueCore
+import Foundation
 import Testing
 
 @MainActor
@@ -30,4 +31,25 @@ func gesturePreviewMatchesEachEdgeAndAction(_ edge: Edge) async throws {
     preview.stop()
     await replacement.value
     #expect(preview.phase == .idle)
+}
+
+@MainActor
+@Test func cancellingAnExpiredDwellBeforeItsMainActorUpdateKeepsTheCancelledStatus() async throws {
+    let preview = GestureSimulation()
+    let rule = Rule(trigger: Trigger(edge: .bottom, modifiers: []), action: .shell("exit 1"))
+    let run = preview.start(rule)
+    while preview.phase == .starting || preview.phase == .pushing {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    try #require(preview.phase == .dwelling)
+    // The delay expires while the main actor is still processing the cancel interaction.
+    holdMainActorPastDwell()
+    preview.stop(showCancellation: true)
+    await run.value
+    #expect(preview.phase == .cancelled)
+}
+
+@MainActor
+private func holdMainActorPastDwell() {
+    Thread.sleep(forTimeInterval: EdgeTriggerEngine.defaultDwell + 0.05)
 }
