@@ -31,24 +31,34 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
 private struct RuleEditorView: View {
     @Bindable var browser: RuleBrowser
     let simulation: GestureSimulation
+    @State private var showsJSON = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let rule = browser.selectedRule {
-                HStack {
-                    Text(browser.isCreating ? "New rule" : "Edge rule").font(.title.bold())
-                    Spacer()
-                    if !browser.isCreating && browser.listedRules.count > 1 {
-                        Picker("Rule", selection: $browser.selection) {
-                            ForEach(browser.listedRules, id: \.trigger) { rule in
-                                Text("\(rule.trigger.edge.rawValue.capitalized) · \(rule.trigger.modifiers.description)")
-                                    .tag(Optional(rule.trigger))
-                            }
+            HStack {
+                Text(browser.isCreating ? "New rule" : "Edge rule").font(.title.bold())
+                Spacer()
+                if !browser.isCreating && browser.listedRules.count > 1 {
+                    Picker("Rule", selection: $browser.selection) {
+                        ForEach(browser.listedRules, id: \.trigger) { rule in
+                            Text("\(rule.trigger.edge.rawValue.capitalized) · \(rule.trigger.modifiers.description)")
+                                .tag(Optional(rule.trigger))
                         }
-                        .fixedSize()
-                        .disabled(browser.isDirty)
                     }
+                    .fixedSize()
+                    .disabled(browser.isDirty)
                 }
+                Picker("Rule view", selection: $showsJSON) {
+                    Text("Editor").tag(false)
+                    Text("JSON").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            if showsJSON {
+                CandidateJSONView(candidate: browser.candidate)
+            } else if let rule = browser.selectedRule {
                 ScrollView {
                     HStack(alignment: .top, spacing: 24) {
                         EdgeDiagram(edge: rule.trigger.edge, phase: simulation.phase)
@@ -115,6 +125,7 @@ private struct RuleEditorView: View {
                         if simulation.phase.isRunning {
                             simulation.stop(showCancellation: true)
                         } else {
+                            showsJSON = false
                             simulation.start(rule)
                         }
                     }
@@ -140,6 +151,9 @@ private struct RuleEditorView: View {
                     .textSelection(.enabled)
                     .help(error)
             }
+        }
+        .onChange(of: showsJSON) {
+            if showsJSON { simulation.stop() }
         }
         .onChange(of: browser.selectedRule) { simulation.stop() }
         .onChange(of: browser.isDirty) { simulation.stop() }
@@ -187,5 +201,24 @@ private struct ModifierControls: View {
         ))
         .accessibilityLabel(name)
         .help(name)
+    }
+}
+
+private struct CandidateJSONView: View {
+    let candidate: Config
+
+    var body: some View {
+        if let data = try? candidate.encoded() {
+            ScrollView {
+                Text(verbatim: String(decoding: data, as: UTF8.self))
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            .background(.background, in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            ContentUnavailableView("Couldn’t encode the rules", systemImage: "exclamationmark.triangle")
+        }
     }
 }
