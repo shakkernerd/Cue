@@ -106,8 +106,10 @@ final class RuleBrowser {
             case .keys: next = .keys(try! KeySpec.parse("ctrl+shift+4"))
             }
         }
+        let owner = selection
         edit { $0.action = next }
-        alternateAction = current
+        // Returning to the original action can discard the draft and select a surviving rule.
+        if selection == owner && selectedRule?.action == next { alternateAction = current }
     }
 
     var hasBlankCommand: Bool {

@@ -302,3 +302,23 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.discard()
     #expect(browser.selectedRule == sibling)
 }
+
+@MainActor
+@Test func revertingAnExternallyRemovedRuleDoesNotCarryItsCommandToTheNextRule() throws {
+    let keys = Action.keys(try .parse("f20"))
+    let first = Rule(trigger: Trigger(edge: .bottom, modifiers: .control), action: keys)
+    let second = Rule(trigger: Trigger(edge: .top, modifiers: .control), action: keys)
+    let browser = RuleBrowser()
+    var live = ConfigState()
+    live.apply(.success(Config(rules: [first, second])))
+    browser.update(live)
+    browser.selectActionKind(.shell)
+    browser.edit { $0.action = .shell("printf 'first'") }
+    live.apply(.success(Config(rules: [second])))
+    browser.update(live)
+
+    browser.selectActionKind(.keys)
+    #expect(browser.selectedRule == second)
+    browser.selectActionKind(.shell)
+    #expect(browser.selectedRule?.action == .shell(""))
+}
