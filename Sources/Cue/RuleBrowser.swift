@@ -2,6 +2,17 @@ import CueCore
 import Foundation
 import Observation
 
+enum RuleActionKind {
+    case keys, shell
+
+    init(_ action: Action) {
+        switch action {
+        case .keys: self = .keys
+        case .shell: self = .shell
+        }
+    }
+}
+
 /// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
 @MainActor @Observable
 final class RuleBrowser {
@@ -11,7 +22,12 @@ final class RuleBrowser {
     private var draft: Rule?
     private(set) var isCreating = false
     private(set) var saveError: String?
-    var selection: Trigger?
+    private var alternateAction: Action?
+    var selection: Trigger? {
+        didSet {
+            if oldValue != selection { alternateAction = nil }
+        }
+    }
 
     init(url: URL = ConfigFile.defaultURL) {
         self.url = url
@@ -39,10 +55,12 @@ final class RuleBrowser {
     }
 
     func update(_ config: ConfigState) {
+        let previousAction = selectedRule?.action
         self.config = config
         if !isDirty && originalRule == nil {
             selection = config.rules.first?.trigger
         }
+        if previousAction != selectedRule?.action { alternateAction = nil }
     }
 
     func newRule() {
@@ -76,8 +94,30 @@ final class RuleBrowser {
         }
     }
 
+    /// Keep the value of the other control while switching within this rule.
+    func selectActionKind(_ kind: RuleActionKind) {
+        guard let current = selectedRule?.action, RuleActionKind(current) != kind else { return }
+        let next: Action
+        if let alternateAction, RuleActionKind(alternateAction) == kind {
+            next = alternateAction
+        } else {
+            switch kind {
+            case .shell: next = .shell("")
+            case .keys: next = .keys(try! KeySpec.parse("ctrl+shift+4"))
+            }
+        }
+        edit { $0.action = next }
+        alternateAction = current
+    }
+
+    var hasBlankCommand: Bool {
+        guard case .shell(let command) = selectedRule?.action else { return false }
+        return command.allSatisfy(\.isWhitespace)
+    }
+
     func discard() {
         isCreating = false
+        alternateAction = nil
         draft = nil
         original = nil
         saveError = nil

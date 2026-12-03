@@ -70,10 +70,16 @@ private struct RuleEditorView: View {
                             }
                             GroupBox("Action") {
                                 VStack(alignment: .leading, spacing: 8) {
+                                    Picker("Perform", selection: Binding(
+                                        get: { RuleActionKind(rule.action) },
+                                        set: { browser.selectActionKind($0) }
+                                    )) {
+                                        Text("Send keystroke").tag(RuleActionKind.keys)
+                                        Text("Run shell command").tag(RuleActionKind.shell)
+                                    }
+                                    Divider()
                                     switch rule.action {
                                     case .keys(let keys):
-                                        LabeledContent("Perform", value: "Send keystroke")
-                                        Divider()
                                         LabeledContent("Shortcut") {
                                             ShortcutRecorder(keys: keys) { shortcut in
                                                 browser.edit { $0.action = .keys(shortcut) }
@@ -81,11 +87,15 @@ private struct RuleEditorView: View {
                                             .id(browser.selection)
                                         }
                                     case .shell(let command):
-                                        LabeledContent("Perform", value: "Run shell command")
-                                        Divider()
-                                        Text(verbatim: command)
+                                        LabeledContent("Command") {
+                                            TextField("Command", text: Binding(
+                                                get: { command },
+                                                set: { text in browser.edit { $0.action = .shell(text) } }
+                                            ), prompt: Text("open -a Terminal"), axis: .vertical)
+                                            .lineLimit(1...4)
                                             .font(.system(.body, design: .monospaced))
-                                            .textSelection(.enabled)
+                                            .autocorrectionDisabled()
+                                        }
                                     }
                                 }.padding(6)
                             }
@@ -121,7 +131,7 @@ private struct RuleEditorView: View {
                     Button("Save rule") { browser.save() }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut("s")
-                        .disabled(!browser.isDirty || browser.hasExternalChanges || browser.config.error != nil)
+                        .disabled(!browser.isDirty || browser.hasBlankCommand || browser.hasExternalChanges || browser.config.error != nil)
                 }
             }
             if browser.hasExternalChanges {

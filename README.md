@@ -68,6 +68,8 @@ Choose **New rule** to start a draft from an empty or populated list. **Cancel**
 
 For a **Send keystroke** action, click the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. Choose **Save rule** to apply it.
 
+Under **Action**, choose **Run shell command** and enter the command exactly as you would in your shell, including quotes, pipes and redirection. A blank command cannot be saved. Switch **Perform** back to **Send keystroke** to use a shortcut. Editing and saving a command never runs it. Cue runs the saved command when you trigger the rule.
+
 **Try gesture** moves the illustrated pointer to the selected edge using the draft’s modifiers and waits for the usual dwell. The preview reports a match and skips the action. You can cancel a run or try it again before saving.
 
 **Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest rules** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.

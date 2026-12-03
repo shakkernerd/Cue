@@ -261,3 +261,44 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(try ConfigFile.read(from: file).get().rules == [external, changed])
     #expect(browser.selectedRule == changed)
 }
+
+@MainActor
+@Test func shellActionDraftPreservesLiteralTextAndNeverRunsIt() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appending(path: "config.json")
+    let marker = directory.appending(path: "ran")
+    let command = "  printf '%s' \"a b\" | cat > '\(marker.path)'\n"
+    var rule = Rule(trigger: Trigger(edge: .bottom, modifiers: .control), action: .keys(try .parse("f20")))
+    let sibling = Rule(trigger: Trigger(edge: .top, modifiers: .control), action: .shell("true"))
+    let initial = Config(rules: [rule, sibling])
+    try initial.encoded().write(to: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+
+    browser.selectActionKind(.shell)
+    #expect(browser.hasBlankCommand)
+    browser.edit { $0.action = .shell(" \t\n") }
+    browser.save()
+    #expect(browser.saveError?.contains("blank") == true)
+    #expect(try ConfigFile.read(from: file).get() == initial)
+    browser.edit { $0.action = .shell(command) }
+    #expect(!browser.hasBlankCommand)
+    browser.selectActionKind(.keys)
+    #expect(browser.selectedRule == rule)
+    browser.selectActionKind(.shell)
+    rule.action = .shell(command)
+    #expect(browser.candidate == Config(rules: [rule, sibling]))
+    #expect(try ConfigFile.read(from: file).get() == initial)
+    browser.save()
+    #expect(try ConfigFile.read(from: file).get() == Config(rules: [rule, sibling]))
+    #expect(!FileManager.default.fileExists(atPath: marker.path))
+    browser.selection = sibling.trigger
+    browser.selectActionKind(.keys)
+    #expect(browser.selectedRule?.action == .keys(try .parse("ctrl+shift+4")))
+    browser.discard()
+    #expect(browser.selectedRule == sibling)
+}
