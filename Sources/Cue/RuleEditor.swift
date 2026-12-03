@@ -125,6 +125,7 @@ private struct RuleEditorView: View {
                         if simulation.phase.isRunning {
                             simulation.stop(showCancellation: true)
                         } else {
+                            showsJSON = false
                             simulation.start(rule)
                         }
                     }
@@ -150,6 +151,9 @@ private struct RuleEditorView: View {
                     .textSelection(.enabled)
                     .help(error)
             }
+        }
+        .onChange(of: showsJSON) {
+            if showsJSON { simulation.stop() }
         }
         .onChange(of: browser.selectedRule) { simulation.stop() }
         .onChange(of: browser.isDirty) { simulation.stop() }
