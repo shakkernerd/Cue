@@ -9,6 +9,7 @@ final class RuleBrowser {
     private(set) var config = ConfigState()
     private var original: Config?
     private var draft: Rule?
+    private(set) var isCreating = false
     private(set) var saveError: String?
     var selection: Trigger?
 
@@ -20,13 +21,19 @@ final class RuleBrowser {
     var isDirty: Bool { draft != nil }
     var hasExternalChanges: Bool { original.map { $0.rules != config.rules } ?? false }
 
-    private var originalRule: Rule? { listedRules.first { $0.trigger == selection } }
+    private var originalRule: Rule? {
+        isCreating ? nil : listedRules.first { $0.trigger == selection }
+    }
     var selectedRule: Rule? { draft ?? originalRule }
 
     var candidate: Config {
         var rules = listedRules
-        if let draft, let index = rules.firstIndex(where: { $0.trigger == selection }) {
-            rules[index] = draft
+        if let draft {
+            if isCreating {
+                rules.append(draft)
+            } else if let index = rules.firstIndex(where: { $0.trigger == selection }) {
+                rules[index] = draft
+            }
         }
         return Config(rules: rules)
     }
@@ -36,6 +43,15 @@ final class RuleBrowser {
         if !isDirty && originalRule == nil {
             selection = config.rules.first?.trigger
         }
+    }
+
+    func newRule() {
+        guard !isDirty, config.error == nil else { return }
+        original = Config(rules: config.rules)
+        isCreating = true
+        draft = Rule(trigger: Trigger(edge: .right, modifiers: .control),
+                     action: .keys(try! KeySpec.parse("ctrl+shift+4")))
+        saveError = nil
     }
 
     func edit(_ change: (inout Rule) -> Void) {
@@ -61,6 +77,7 @@ final class RuleBrowser {
     }
 
     func discard() {
+        isCreating = false
         draft = nil
         original = nil
         saveError = nil
@@ -79,10 +96,16 @@ final class RuleBrowser {
         return latest
     }
 
-    var canReapply: Bool { config.error == nil && rebasedRule != nil }
+    var canReapply: Bool { config.error == nil && (isCreating || rebasedRule != nil) }
 
     func reapply() {
-        guard hasExternalChanges, canReapply, let rule = rebasedRule else { return }
+        guard hasExternalChanges, canReapply else { return }
+        if isCreating {
+            original = Config(rules: config.rules)
+            saveError = nil
+            return
+        }
+        guard let rule = rebasedRule else { return }
         discard()
         edit { $0 = rule }
     }

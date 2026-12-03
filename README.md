@@ -64,6 +64,8 @@ Cue registers the app you are running, so launch the copy you want at login, for
 
 Choose **Edit Rules…** in the Cue menu and select a rule. Changing **Screen edge** updates the diagram. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save rule** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard changes** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
+Choose **New rule** to start a draft from an empty or populated list. **Cancel** returns to the previous selection. **Save rule** appends the draft after the existing rules and selects it.
+
 For a **Send keystroke** action, click the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. Choose **Save rule** to apply it.
 
 **Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest rules** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
