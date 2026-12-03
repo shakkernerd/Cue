@@ -36,9 +36,9 @@ private struct RuleEditorView: View {
         VStack(alignment: .leading, spacing: 16) {
             if let rule = browser.selectedRule {
                 HStack {
-                    Text("Edge rule").font(.title.bold())
+                    Text(browser.isCreating ? "New rule" : "Edge rule").font(.title.bold())
                     Spacer()
-                    if browser.listedRules.count > 1 {
+                    if !browser.isCreating && browser.listedRules.count > 1 {
                         Picker("Rule", selection: $browser.selection) {
                             ForEach(browser.listedRules, id: \.trigger) { rule in
                                 Text("\(rule.trigger.edge.rawValue.capitalized) · \(rule.trigger.modifiers.description)")
@@ -93,8 +93,11 @@ private struct RuleEditorView: View {
                     }
                 }
             } else {
-                ContentUnavailableView("No active rules", systemImage: "display",
-                    description: Text("Use Open Config in the Cue menu to configure a rule."))
+                ContentUnavailableView {
+                    Label("No active rules", systemImage: "display")
+                } actions: {
+                    newRuleButton
+                }
             }
 
             if let rule = browser.selectedRule {
@@ -104,7 +107,9 @@ private struct RuleEditorView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     if browser.isDirty {
-                        Button("Discard changes") { browser.discard() }
+                        Button(browser.isCreating ? "Cancel" : "Discard changes") { browser.discard() }
+                    } else {
+                        newRuleButton
                     }
                     Button(simulation.phase.isRunning ? "Cancel gesture" : "Try gesture") {
                         if simulation.phase.isRunning {
@@ -140,6 +145,11 @@ private struct RuleEditorView: View {
         .onChange(of: browser.isDirty) { simulation.stop() }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var newRuleButton: some View {
+        Button("New rule") { browser.newRule() }
+            .disabled(browser.config.error != nil)
     }
 }
 

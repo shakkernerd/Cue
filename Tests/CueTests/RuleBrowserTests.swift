@@ -198,3 +198,66 @@ import Testing
     #expect(browser.selectedRule == edited)
     #expect(!browser.isDirty)
 }
+
+@MainActor
+@Test(arguments: [false, true])
+func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let left = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .shell("first"))
+    let top = Rule(trigger: Trigger(edge: .top, modifiers: .shift), action: .shell("second"))
+    let initial = Config(rules: populated ? [left, top] : [])
+    let bytes = try initial.encoded()
+    try bytes.write(to: file)
+    var live = ConfigState()
+    live.apply(.success(initial))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+    browser.selection = initial.rules.last?.trigger
+
+    browser.newRule()
+    browser.edit { $0.trigger.edge = .bottom }
+    browser.newRule()
+    #expect(browser.candidate.rules.count == initial.rules.count + 1)
+    #expect(browser.selectedRule?.trigger.edge == .bottom)
+    browser.discard()
+    #expect(browser.selectedRule == initial.rules.last)
+    #expect(try Data(contentsOf: file) == bytes)
+    #expect(!browser.isDirty)
+
+    browser.newRule()
+    let created = try #require(browser.selectedRule)
+    browser.save()
+    browser.save()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(live.rules == initial.rules + [created])
+    #expect(browser.selection == created.trigger)
+    #expect(browser.selectedRule == created)
+    #expect(!browser.isDirty && !browser.isCreating)
+}
+
+@MainActor
+@Test func newDraftSurvivesAnExternalInsertionWithTheSameTrigger() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    try Config(rules: []).encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    browser.newRule()
+    let draft = try #require(browser.selectedRule)
+    let external = Rule(trigger: draft.trigger, action: .shell("external"))
+    let bytes = try Config(rules: [external]).encoded()
+    try bytes.write(to: file)
+    browser.save()
+    #expect(browser.hasExternalChanges)
+    browser.reapply()
+    browser.save()
+    #expect(browser.saveError?.contains("same edge") == true)
+    #expect(try Data(contentsOf: file) == bytes)
+    #expect(browser.isCreating)
+    browser.edit { $0.trigger.edge = .bottom }
+    let changed = try #require(browser.selectedRule)
+    browser.save()
+    #expect(try ConfigFile.read(from: file).get().rules == [external, changed])
+    #expect(browser.selectedRule == changed)
+}
