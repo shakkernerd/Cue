@@ -322,3 +322,25 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.selectActionKind(.shell)
     #expect(browser.selectedRule?.action == .shell(""))
 }
+
+@MainActor
+@Test func newRulesStartWithoutACommandFromAnEarlierDraft() throws {
+    let browser = RuleBrowser()
+    let original = Rule(trigger: .init(edge: .left, modifiers: .option), action: .keys(try .parse("f20")))
+    var state = ConfigState()
+    state.apply(.success(Config(rules: [original])))
+    browser.update(state)
+    browser.selectActionKind(.shell)
+    browser.edit { $0.action = .shell("printf 'existing rule draft'") }
+    browser.selectActionKind(.keys)
+    #expect(!browser.isDirty && browser.selectedRule == original)
+    browser.newRule()
+    browser.selectActionKind(.shell)
+    #expect(browser.hasBlankCommand)
+    browser.edit { $0.action = .shell("printf 'cancelled new rule'") }
+    browser.discard()
+    #expect(browser.selectedRule == original)
+    browser.newRule()
+    browser.selectActionKind(.shell)
+    #expect(browser.hasBlankCommand)
+}

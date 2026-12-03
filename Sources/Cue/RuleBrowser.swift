@@ -16,6 +16,7 @@ enum RuleActionKind {
 /// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
 @MainActor @Observable
 final class RuleBrowser {
+    private static let initialShortcut = try! KeySpec.parse("ctrl+shift+4")
     private let url: URL
     private(set) var config = ConfigState()
     private var original: Config?
@@ -66,9 +67,10 @@ final class RuleBrowser {
     func newRule() {
         guard !isDirty, config.error == nil else { return }
         original = Config(rules: config.rules)
+        alternateAction = nil
         isCreating = true
         draft = Rule(trigger: Trigger(edge: .right, modifiers: .control),
-                     action: .keys(try! KeySpec.parse("ctrl+shift+4")))
+                     action: .keys(Self.initialShortcut))
         saveError = nil
     }
 
@@ -103,7 +105,7 @@ final class RuleBrowser {
         } else {
             switch kind {
             case .shell: next = .shell("")
-            case .keys: next = .keys(try! KeySpec.parse("ctrl+shift+4"))
+            case .keys: next = .keys(Self.initialShortcut)
             }
         }
         let owner = selection
