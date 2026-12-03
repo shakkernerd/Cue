@@ -60,7 +60,7 @@ private struct RuleEditorView: View {
                                         }
                                     }
                                     Divider()
-                                    LabeledContent("Hold exactly", value: rule.trigger.modifiers.description)
+                                    ModifierControls(browser: browser)
                                 }.padding(6)
                             }
                             GroupBox("Action") {
@@ -121,5 +121,42 @@ private struct RuleEditorView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct ModifierControls: View {
+    let browser: RuleBrowser
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Hold exactly")
+            ViewThatFits(in: .horizontal) {
+                buttons(compact: false)
+                buttons(compact: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func buttons(compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            button(.control, symbol: "⌃", compact: compact)
+            button(.option, symbol: "⌥", compact: compact)
+            button(.shift, symbol: "⇧", compact: compact)
+            button(.command, symbol: "⌘", compact: compact)
+        }
+        .toggleStyle(.button)
+        .controlSize(.small)
+        .fixedSize()
+    }
+
+    private func button(_ modifier: Modifiers, symbol: String, compact: Bool) -> some View {
+        let name = modifier.description.capitalized
+        return Toggle(compact ? symbol : "\(symbol) \(name)", isOn: Binding(
+            get: { browser.selectedRule?.trigger.modifiers.contains(modifier) == true },
+            set: { browser.setModifier(modifier, enabled: $0) }
+        ))
+        .accessibilityLabel(name)
+        .help(name)
     }
 }

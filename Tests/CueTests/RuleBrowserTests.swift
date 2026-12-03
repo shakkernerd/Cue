@@ -160,3 +160,41 @@ import Testing
     #expect(browser.saveError == nil)
     #expect(browser.selectedRule?.trigger.edge == .top)
 }
+
+@MainActor
+@Test func exactModifiersCanBeClearedAndConflictsCorrectedBeforeSaving() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appending(path: "config.json")
+    let sibling = Rule(trigger: Trigger(edge: .right, modifiers: [.option, .shift]), action: .shell("true"))
+    var edited = Rule(trigger: Trigger(edge: .right, modifiers: [.control, .command]), action: .keys(try .parse("f20")))
+    let original = Config(rules: [sibling, edited])
+    let bytes = try original.encoded()
+    try bytes.write(to: file)
+    var config = ConfigState()
+    config.apply(.success(original))
+    let browser = RuleBrowser(url: file)
+    browser.update(config)
+    browser.selection = edited.trigger
+
+    browser.setModifier(.option, enabled: true)
+    browser.setModifier(.shift, enabled: true)
+    #expect(browser.selectedRule?.trigger.modifiers == [.control, .option, .shift, .command])
+    browser.setModifier(.command, enabled: false)
+    browser.setModifier(.control, enabled: false)
+    browser.save()
+    #expect(browser.saveError?.contains("same edge and modifiers") == true)
+    #expect(try Data(contentsOf: file) == bytes)
+    #expect(browser.selectedRule?.trigger.modifiers == [.option, .shift])
+
+    browser.setModifier(.shift, enabled: false)
+    browser.setModifier(.option, enabled: false)
+    #expect(browser.saveError == nil)
+    #expect(try Data(contentsOf: file) == bytes)
+    browser.save()
+    edited.trigger.modifiers = []
+    #expect(try ConfigFile.read(from: file).get().rules == [sibling, edited])
+    #expect(browser.selectedRule == edited)
+    #expect(!browser.isDirty)
+}

@@ -50,6 +50,16 @@ final class RuleBrowser {
         }
     }
 
+    func setModifier(_ modifier: Modifiers, enabled: Bool) {
+        edit { rule in
+            if enabled {
+                rule.trigger.modifiers.insert(modifier)
+            } else {
+                rule.trigger.modifiers.remove(modifier)
+            }
+        }
+    }
+
     func discard() {
         draft = nil
         original = nil
