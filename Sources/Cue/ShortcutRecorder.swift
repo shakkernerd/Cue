@@ -19,12 +19,34 @@ struct ShortcutRecorder: NSViewRepresentable {
 
 /// Route key equivalents before a command such as ⌘S can invoke another editor control.
 final class ShortcutRecordingWindow: NSWindow {
+    // A recorded press can outlive the recorder's focus and the draft view that captured it.
+    private var capturedKeyCodes: Set<UInt16> = []
+
+    private func consumeRecorderEvent(_ event: NSEvent) -> Bool {
+        switch event.type {
+        case .keyUp:
+            return capturedKeyCodes.remove(event.keyCode) != nil
+        case .keyDown:
+            if event.isARepeat, capturedKeyCodes.contains(event.keyCode) { return true }
+            if let button = firstResponder as? ShortcutButton, button.capture(event) {
+                capturedKeyCodes.insert(event.keyCode)
+                return true
+            }
+            // A fresh down starts a new press even if another window received the release.
+            capturedKeyCodes.remove(event.keyCode)
+            return false
+        default:
+            return false
+        }
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if let button = firstResponder as? ShortcutButton, button.capture(event) { return true }
+        if consumeRecorderEvent(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if consumeRecorderEvent(event) { return }
         if let button = firstResponder as? ShortcutButton,
            [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type),
            !button.bounds.contains(button.convert(event.locationInWindow, from: nil)) {
@@ -84,12 +106,8 @@ final class ShortcutButton: NSButton {
         return super.resignFirstResponder()
     }
 
-    override func keyDown(with event: NSEvent) {
-        if !capture(event) { super.keyDown(with: event) }
-    }
-
     func capture(_ event: NSEvent) -> Bool {
-        guard recording, event.type == .keyDown else { return false }
+        guard recording else { return false }
         guard !event.isARepeat else { return true }
         switch Int(event.keyCode) {
         case kVK_Escape:
