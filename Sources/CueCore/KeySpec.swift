@@ -36,7 +36,7 @@ public struct KeySpec: Hashable, Sendable, CustomStringConvertible {
                     throw KeySpecError("\"\(text)\" repeats the modifier \"\(part)\"")
                 }
                 modifiers.insert(modifier)
-            } else if let code = keyCodes[part] {
+            } else if let code = keyCodes[aliases[part] ?? part] {
                 if let key {
                     throw KeySpecError("\"\(text)\" names two keys, \"\(key.name)\" and \"\(part)\"; use one key plus modifiers")
                 }
@@ -51,6 +51,30 @@ public struct KeySpec: Hashable, Sendable, CustomStringConvertible {
         return KeySpec(modifiers: modifiers, keyCode: key.code, keyName: key.name)
     }
 
+    /// Uses the same physical keys as the config parser, independent of the active keyboard layout.
+    public init?(modifiers: Modifiers, keyCode: CGKeyCode) {
+        guard let name = Self.keyNames[keyCode] else { return nil }
+        self.init(modifiers: modifiers, keyCode: keyCode, keyName: name)
+    }
+
+    private static let keyNames = Dictionary(uniqueKeysWithValues: keyCodes.map { ($0.value, $0.key) })
+    private static let aliases = [
+        "minus": "-",
+        "equal": "=",
+        "leftbracket": "[",
+        "rightbracket": "]",
+        "backslash": "\\",
+        "semicolon": ";",
+        "quote": "'",
+        "comma": ",",
+        "period": ".",
+        "slash": "/",
+        "grave": "`",
+        "enter": "return",
+        "backspace": "delete",
+        "esc": "escape",
+    ]
+
     /// Key names and their US ANSI virtual key codes.
     static let keyCodes: [String: CGKeyCode] = {
         var codes: [String: Int] = [
@@ -61,20 +85,20 @@ public struct KeySpec: Hashable, Sendable, CustomStringConvertible {
             "y": kVK_ANSI_Y, "z": kVK_ANSI_Z,
             "0": kVK_ANSI_0, "1": kVK_ANSI_1, "2": kVK_ANSI_2, "3": kVK_ANSI_3, "4": kVK_ANSI_4,
             "5": kVK_ANSI_5, "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9,
-            "-": kVK_ANSI_Minus, "minus": kVK_ANSI_Minus,
-            "=": kVK_ANSI_Equal, "equal": kVK_ANSI_Equal,
-            "[": kVK_ANSI_LeftBracket, "leftbracket": kVK_ANSI_LeftBracket,
-            "]": kVK_ANSI_RightBracket, "rightbracket": kVK_ANSI_RightBracket,
-            "\\": kVK_ANSI_Backslash, "backslash": kVK_ANSI_Backslash,
-            ";": kVK_ANSI_Semicolon, "semicolon": kVK_ANSI_Semicolon,
-            "'": kVK_ANSI_Quote, "quote": kVK_ANSI_Quote,
-            ",": kVK_ANSI_Comma, "comma": kVK_ANSI_Comma,
-            ".": kVK_ANSI_Period, "period": kVK_ANSI_Period,
-            "/": kVK_ANSI_Slash, "slash": kVK_ANSI_Slash,
-            "`": kVK_ANSI_Grave, "grave": kVK_ANSI_Grave,
-            "return": kVK_Return, "enter": kVK_Return, "tab": kVK_Tab, "space": kVK_Space,
-            "delete": kVK_Delete, "backspace": kVK_Delete, "forwarddelete": kVK_ForwardDelete,
-            "escape": kVK_Escape, "esc": kVK_Escape,
+            "-": kVK_ANSI_Minus,
+            "=": kVK_ANSI_Equal,
+            "[": kVK_ANSI_LeftBracket,
+            "]": kVK_ANSI_RightBracket,
+            "\\": kVK_ANSI_Backslash,
+            ";": kVK_ANSI_Semicolon,
+            "'": kVK_ANSI_Quote,
+            ",": kVK_ANSI_Comma,
+            ".": kVK_ANSI_Period,
+            "/": kVK_ANSI_Slash,
+            "`": kVK_ANSI_Grave,
+            "return": kVK_Return, "tab": kVK_Tab, "space": kVK_Space,
+            "delete": kVK_Delete, "forwarddelete": kVK_ForwardDelete,
+            "escape": kVK_Escape,
             "home": kVK_Home, "end": kVK_End, "pageup": kVK_PageUp, "pagedown": kVK_PageDown,
             "left": kVK_LeftArrow, "right": kVK_RightArrow, "up": kVK_UpArrow, "down": kVK_DownArrow,
         ]
