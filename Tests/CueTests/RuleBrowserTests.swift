@@ -118,3 +118,45 @@ import Testing
     #expect(!browser.isDirty)
     #expect(try ConfigFile.read(from: file).get().rules.first?.trigger.edge == .right)
 }
+
+@MainActor
+@Test func conflictFollowsLiteralShellBytesAndClearsWhenDiskIsRestored() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: Trigger(edge: .right, modifiers: []), action: .keys(try .parse("f20")))
+    let sibling = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .shell("printf '\u{e9}'"))
+    let initial = Config(rules: [first, sibling])
+    try initial.encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.edit { $0.trigger.edge = .top }
+
+    var external = initial
+    external.rules[1].action = .shell("printf 'e\u{301}'")
+    let externalBytes = try external.encoded()
+    try externalBytes.write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(browser.hasExternalChanges)
+    browser.save()
+    #expect(try Data(contentsOf: file) == externalBytes)
+
+    // Start a new draft and catch an ordinary external change before watcher delivery.
+    try initial.encoded().write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.discard()
+    browser.update(live)
+    browser.selection = first.trigger
+    browser.edit { $0.trigger.edge = .top }
+    external.rules[1].action = .shell("printf 'other'")
+    try external.encoded().write(to: file)
+    browser.save()
+    try initial.encoded().write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(!browser.hasExternalChanges)
+    #expect(browser.saveError == nil)
+    #expect(browser.selectedRule?.trigger.edge == .top)
+}

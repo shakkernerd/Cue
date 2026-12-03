@@ -22,6 +22,10 @@ public enum ConfigFile {
         }
     }
 
+    public enum SaveConflict: Error {
+        case changedOnDisk
+    }
+
     /// Reread inside the coordinated write so a pending watcher notification cannot hide an external edit.
     public static func save(_ candidate: Config, replacing original: Config, at url: URL) throws {
         let data = try candidate.encoded()
@@ -35,7 +39,7 @@ public enum ConfigFile {
         NSFileCoordinator().coordinate(writingItemAt: destination, options: [], error: &coordinationError) { file in
             result = Result {
                 guard try read(from: file).get() == original else {
-                    throw ConfigError("The config changed on disk. Review the latest changes before saving.")
+                    throw SaveConflict.changedOnDisk
                 }
                 try data.write(to: file, options: .atomic)
             }

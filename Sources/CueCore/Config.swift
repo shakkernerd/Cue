@@ -17,6 +17,15 @@ public enum Action: Hashable, Sendable {
     case keys(KeySpec)
     /// Run this command through the user's login shell.
     case shell(String)
+
+    // The shell receives literal bytes. Canonically equivalent Unicode can describe different commands.
+    public static func == (lhs: Action, rhs: Action) -> Bool {
+        switch (lhs, rhs) {
+        case let (.keys(a), .keys(b)): a == b
+        case let (.shell(a), .shell(b)): a.utf8.elementsEqual(b.utf8)
+        default: false
+        }
+    }
 }
 
 public struct Rule: Hashable, Sendable {

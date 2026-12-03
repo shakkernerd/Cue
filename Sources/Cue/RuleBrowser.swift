@@ -87,7 +87,11 @@ final class RuleBrowser {
             discard()
         } catch {
             config.apply(ConfigFile.read(from: url))
-            saveError = (error as? ConfigError)?.description ?? error.localizedDescription
+            // The live conflict and read-error labels already track recovery on later reloads.
+            saveError = nil
+            if !(error is ConfigFile.SaveConflict), config.error == nil {
+                saveError = (error as? ConfigError)?.description ?? error.localizedDescription
+            }
         }
     }
 }
