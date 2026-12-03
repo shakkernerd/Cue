@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let configURL = ConfigFile.defaultURL
     private var config = ConfigState()
     private var layout = Displays.currentLayout()
+    private var ruleEditor: RuleEditorWindow?
     private var statusItem: NSStatusItem?
     private var trustPoll: Timer?
     private var tapFailed = false
@@ -86,10 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             log.info("loaded \(self.config.rules.count) rule(s) from \(self.configURL.path(percentEncoded: false), privacy: .public)")
         }
+        ruleEditor?.browser.update(config)
         // Setting rules cancels a rule waiting out its dwell; an unchanged rule set must not.
         if config.rules != before.rules {
             watcher.setRules(config.rules)
         }
+    }
+
+    @objc private func editRules() {
+        let editor = ruleEditor ?? RuleEditorWindow(config: config)
+        ruleEditor = editor
+        NSApp.activate(ignoringOtherApps: true)
+        editor.showWindow(nil)
+        editor.window?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func openConfig() {
@@ -247,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        menu.addItem(Self.action("Edit Rules…", #selector(editRules), target: self))
         menu.addItem(Self.action("Open Config", #selector(openConfig), key: ",", target: self))
         menu.addItem(Self.action("Reload Config", #selector(reloadConfigFromMenu), key: "r", target: self))
         menu.addItem(.separator())
