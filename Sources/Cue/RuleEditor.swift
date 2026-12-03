@@ -3,7 +3,8 @@ import CueCore
 import SwiftUI
 
 @MainActor
-final class RuleEditorWindow: NSWindowController {
+final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
+    private let simulation = GestureSimulation()
     let browser: RuleBrowser
 
     init(config: ConfigState, url: URL) {
@@ -13,12 +14,15 @@ final class RuleEditorWindow: NSWindowController {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Cue Rules"
-        window.contentView = NSHostingView(rootView: RuleEditorView(browser: browser))
+        window.contentView = NSHostingView(rootView: RuleEditorView(browser: browser, simulation: simulation))
         window.contentMinSize = NSSize(width: 580, height: 355)
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
+        window.delegate = self
     }
+
+    func windowWillClose(_ notification: Notification) { simulation.stop() }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
@@ -26,6 +30,7 @@ final class RuleEditorWindow: NSWindowController {
 
 private struct RuleEditorView: View {
     @Bindable var browser: RuleBrowser
+    let simulation: GestureSimulation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -46,7 +51,7 @@ private struct RuleEditorView: View {
                 }
                 ScrollView {
                     HStack(alignment: .top, spacing: 24) {
-                        EdgeDiagram(edge: rule.trigger.edge)
+                        EdgeDiagram(edge: rule.trigger.edge, phase: simulation.phase)
                             .frame(maxWidth: 300)
                         VStack(alignment: .leading, spacing: 16) {
                             GroupBox("Trigger") {
@@ -87,7 +92,7 @@ private struct RuleEditorView: View {
                     description: Text("Use Open Config in the Cue menu to configure a rule."))
             }
 
-            if browser.selectedRule != nil {
+            if let rule = browser.selectedRule {
                 Divider()
                 HStack {
                     Text(browser.isDirty ? "Unsaved changes" : "Saved")
@@ -95,6 +100,13 @@ private struct RuleEditorView: View {
                     Spacer()
                     if browser.isDirty {
                         Button("Discard changes") { browser.discard() }
+                    }
+                    Button(simulation.phase.isRunning ? "Cancel gesture" : "Try gesture") {
+                        if simulation.phase.isRunning {
+                            simulation.stop(showCancellation: true)
+                        } else {
+                            simulation.start(rule)
+                        }
                     }
                     Button("Save rule") { browser.save() }
                         .buttonStyle(.borderedProminent)
@@ -119,6 +131,8 @@ private struct RuleEditorView: View {
                     .help(error)
             }
         }
+        .onChange(of: browser.selectedRule) { simulation.stop() }
+        .onChange(of: browser.isDirty) { simulation.stop() }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

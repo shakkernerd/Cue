@@ -4,6 +4,20 @@ import SwiftUI
 struct EdgeDiagram: View {
     let edge: CueCore.Edge
 
+    let phase: GestureSimulation.Phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var caption: String {
+        switch phase {
+        case .idle: "\(edge.rawValue.capitalized) edge · \(Int(EdgeTriggerEngine.defaultDwell * 1000)) ms dwell"
+        case .starting, .pushing: "Pushing to the \(edge.rawValue) edge…"
+        case .dwelling: "Dwelling at the \(edge.rawValue) edge…"
+        case .matched: "Gesture matched · action skipped"
+        case .missed: "Gesture did not match"
+        case .cancelled: "Gesture cancelled"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
@@ -22,7 +36,9 @@ struct EdgeDiagram: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
                         .shadow(radius: 2)
-                        .position(x: size.width / 2, y: size.height / 2)
+                        .position(cursorPosition(in: size))
+                        .animation(phase == .pushing && !reduceMotion ? .easeInOut(duration: GestureSimulation.travelTime) : nil,
+                                   value: phase.atEdge)
                 }
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
@@ -38,10 +54,22 @@ struct EdgeDiagram: View {
             .aspectRatio(1.72, contentMode: .fit)
             Rectangle().fill(.gray.gradient).frame(width: 35, height: 11)
             Capsule().fill(.gray).frame(width: 65, height: 3)
-            Text("\(edge.rawValue.capitalized) edge").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+            Text(verbatim: caption).font(.caption).foregroundStyle(.secondary).padding(.top, 8)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(edge.rawValue.capitalized) edge highlighted")
+        .accessibilityLabel("\(edge.rawValue.capitalized) edge highlighted. \(caption)")
+    }
+
+    private func cursorPosition(in size: CGSize) -> CGPoint {
+        var point = CGPoint(x: size.width / 2, y: size.height / 2)
+        guard phase.atEdge else { return point }
+        switch edge {
+        case .left: point.x = 14
+        case .right: point.x = size.width - 14
+        case .top: point.y = 14
+        case .bottom: point.y = size.height - 14
+        }
+        return point
     }
 
     private var highlightAlignment: Alignment {
