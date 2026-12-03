@@ -1,5 +1,6 @@
 @testable import Cue
 import CueCore
+import Foundation
 import Testing
 
 @MainActor
@@ -32,4 +33,130 @@ import Testing
     config.apply(.success(Config(rules: [])))
     browser.update(config)
     #expect(browser.selection == nil)
+}
+
+@MainActor
+@Test func savingAnEdgeReconcilesExternalEditsWithoutLosingOrder() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appending(path: "config.json")
+    let link = directory.appending(path: "linked.json")
+    let left = Rule(trigger: Trigger(edge: .left, modifiers: .control), action: .shell("printf 'left'"))
+    var right = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .keys(try .parse("ctrl+f19")))
+    let initial = Config(rules: [left, right])
+    try initial.encoded().write(to: file)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: link))
+    let browser = RuleBrowser(url: link)
+    browser.update(live)
+    browser.selection = right.trigger
+
+    // A duplicate is invalid only in the context of the complete list.
+    browser.edit { $0.trigger.edge = .left }
+    browser.save()
+    #expect(browser.saveError?.contains("same edge") == true)
+    #expect(browser.selectedRule?.trigger.edge == .left)
+    #expect(try ConfigFile.read(from: link).get() == initial)
+
+    browser.edit { $0.trigger.edge = .bottom }
+    right.action = .shell("printf '%s' 'external edit'")
+    let external = Config(rules: [right, left])
+    try external.encoded().write(to: file) // Watcher has not delivered this write yet.
+    browser.save()
+    #expect(browser.hasExternalChanges)
+    #expect(browser.selectedRule?.trigger.edge == .bottom)
+    #expect(try ConfigFile.read(from: link).get() == external)
+    browser.reapply()
+    #expect(browser.selectedRule?.action == right.action)
+    right.trigger.edge = .bottom
+    let expected = Config(rules: [right, left])
+    #expect(browser.candidate == expected)
+    #expect(try ConfigFile.read(from: link).get() == external)
+    browser.save()
+    #expect(!browser.isDirty)
+    #expect(browser.selection == right.trigger)
+    #expect(try ConfigFile.read(from: link).get() == expected)
+    #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == file.path)
+    #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
+}
+
+@MainActor
+@Test func failedWriteAndInvalidReloadKeepTheOriginalFileAndDraft() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appending(path: "config.json")
+    let initial = Config(rules: [Rule(trigger: Trigger(edge: .top, modifiers: []), action: .shell("true"))])
+    let bytes = try initial.encoded()
+    try bytes.write(to: file)
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.edit { $0.trigger.edge = .right }
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+    defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+    browser.save()
+    #expect(browser.saveError != nil)
+    #expect(browser.isDirty)
+    #expect(try Data(contentsOf: file) == bytes)
+    try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+    try Data("incomplete".utf8).write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.save()
+    #expect(browser.config.rules == initial.rules)
+    #expect(browser.selectedRule?.trigger.edge == .right)
+    #expect(try Data(contentsOf: file) == Data("incomplete".utf8))
+    try bytes.write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.save()
+    #expect(!browser.isDirty)
+    #expect(try ConfigFile.read(from: file).get().rules.first?.trigger.edge == .right)
+}
+
+@MainActor
+@Test func conflictFollowsLiteralShellBytesAndClearsWhenDiskIsRestored() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: Trigger(edge: .right, modifiers: []), action: .keys(try .parse("f20")))
+    let sibling = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .shell("printf '\u{e9}'"))
+    let initial = Config(rules: [first, sibling])
+    try initial.encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.edit { $0.trigger.edge = .top }
+
+    var external = initial
+    external.rules[1].action = .shell("printf 'e\u{301}'")
+    let externalBytes = try external.encoded()
+    try externalBytes.write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(browser.hasExternalChanges)
+    browser.save()
+    #expect(try Data(contentsOf: file) == externalBytes)
+
+    // Start a new draft and catch an ordinary external change before watcher delivery.
+    try initial.encoded().write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.discard()
+    browser.update(live)
+    browser.selection = first.trigger
+    browser.edit { $0.trigger.edge = .top }
+    external.rules[1].action = .shell("printf 'other'")
+    try external.encoded().write(to: file)
+    browser.save()
+    try initial.encoded().write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(!browser.hasExternalChanges)
+    #expect(browser.saveError == nil)
+    #expect(browser.selectedRule?.trigger.edge == .top)
 }

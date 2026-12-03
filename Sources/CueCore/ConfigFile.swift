@@ -22,6 +22,33 @@ public enum ConfigFile {
         }
     }
 
+    public enum SaveConflict: Error {
+        case changedOnDisk
+    }
+
+    /// Reread inside the coordinated write so a pending watcher notification cannot hide an external edit.
+    public static func save(_ candidate: Config, replacing original: Config, at url: URL) throws {
+        let data = try candidate.encoded()
+        guard try Config.parse(data) == candidate else {
+            throw ConfigError("The draft cannot be represented in the config file.")
+        }
+        // Atomic replacement should update a linked config's contents, preserving the link itself.
+        let destination = url.resolvingSymlinksInPath()
+        var coordinationError: NSError?
+        var result: Result<Void, Error>?
+        NSFileCoordinator().coordinate(writingItemAt: destination, options: [], error: &coordinationError) { file in
+            result = Result {
+                guard try read(from: file).get() == original else {
+                    throw SaveConflict.changedOnDisk
+                }
+                try data.write(to: file, options: .atomic)
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw ConfigError("The config write did not complete.") }
+        try result.get()
+    }
+
     /// Reads and validates the config at `url`, first creating it with no rules when it does not exist.
     public static func load(from url: URL) -> Result<Config, ConfigError> {
         do {

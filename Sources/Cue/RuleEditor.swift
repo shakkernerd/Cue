@@ -2,36 +2,19 @@ import AppKit
 import CueCore
 import SwiftUI
 
-@MainActor @Observable
-final class RuleBrowser {
-    private(set) var config = ConfigState()
-    var selection: Trigger?
-
-    var selectedRule: Rule? {
-        config.rules.first { $0.trigger == selection }
-    }
-
-    func update(_ config: ConfigState) {
-        self.config = config
-        // A validated trigger identifies one rule, including across action edits and reordering.
-        if selectedRule == nil {
-            selection = config.rules.first?.trigger
-        }
-    }
-}
-
 @MainActor
 final class RuleEditorWindow: NSWindowController {
-    let browser = RuleBrowser()
+    let browser: RuleBrowser
 
-    init(config: ConfigState) {
+    init(config: ConfigState, url: URL) {
+        browser = RuleBrowser(url: url)
         browser.update(config)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 355),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Cue Rules"
         window.contentView = NSHostingView(rootView: RuleEditorView(browser: browser))
-        window.contentMinSize = NSSize(width: 580, height: 310)
+        window.contentMinSize = NSSize(width: 580, height: 355)
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
@@ -50,14 +33,15 @@ private struct RuleEditorView: View {
                 HStack {
                     Text("Edge rule").font(.title.bold())
                     Spacer()
-                    if browser.config.rules.count > 1 {
+                    if browser.listedRules.count > 1 {
                         Picker("Rule", selection: $browser.selection) {
-                            ForEach(browser.config.rules, id: \.trigger) { rule in
+                            ForEach(browser.listedRules, id: \.trigger) { rule in
                                 Text("\(rule.trigger.edge.rawValue.capitalized) · \(rule.trigger.modifiers.description)")
                                     .tag(Optional(rule.trigger))
                             }
                         }
                         .fixedSize()
+                        .disabled(browser.isDirty)
                     }
                 }
                 ScrollView {
@@ -67,7 +51,14 @@ private struct RuleEditorView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             GroupBox("Trigger") {
                                 VStack(spacing: 8) {
-                                    LabeledContent("Screen edge", value: rule.trigger.edge.rawValue.capitalized)
+                                    Picker("Screen edge", selection: Binding(
+                                        get: { rule.trigger.edge },
+                                        set: { edge in browser.edit { $0.trigger.edge = edge } }
+                                    )) {
+                                        ForEach(Edge.allCases, id: \.self) { edge in
+                                            Text(edge.rawValue.capitalized).tag(edge)
+                                        }
+                                    }
                                     Divider()
                                     LabeledContent("Hold exactly", value: rule.trigger.modifiers.description)
                                 }.padding(6)
@@ -96,13 +87,36 @@ private struct RuleEditorView: View {
                     description: Text("Use Open Config in the Cue menu to configure a rule."))
             }
 
-            if let error = browser.config.error {
+            if browser.selectedRule != nil {
                 Divider()
-                Label(error.description, systemImage: "exclamationmark.triangle")
+                HStack {
+                    Text(browser.isDirty ? "Unsaved changes" : "Saved")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if browser.isDirty {
+                        Button("Discard changes") { browser.discard() }
+                    }
+                    Button("Save rule") { browser.save() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut("s")
+                        .disabled(!browser.isDirty || browser.hasExternalChanges || browser.config.error != nil)
+                }
+            }
+            if browser.hasExternalChanges {
+                HStack {
+                    Label("The config changed on disk.", systemImage: "exclamationmark.triangle")
+                    if browser.canReapply {
+                        Button("Apply draft to latest rules") { browser.reapply() }
+                    } else {
+                        Text("Discard the draft to load the latest rules.")
+                    }
+                }
+            }
+            if let error = browser.config.error?.description ?? browser.saveError {
+                Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                    .lineLimit(2)
-                    .help(error.description)
+                    .help(error)
             }
         }
         .padding(24)

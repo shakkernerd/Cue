@@ -17,6 +17,15 @@ public enum Action: Hashable, Sendable {
     case keys(KeySpec)
     /// Run this command through the user's login shell.
     case shell(String)
+
+    // The shell receives literal bytes. Canonically equivalent Unicode can describe different commands.
+    public static func == (lhs: Action, rhs: Action) -> Bool {
+        switch (lhs, rhs) {
+        case let (.keys(a), .keys(b)): a == b
+        case let (.shell(a), .shell(b)): a.utf8.elementsEqual(b.utf8)
+        default: false
+        }
+    }
 }
 
 public struct Rule: Hashable, Sendable {
@@ -35,6 +44,24 @@ public struct Config: Equatable, Sendable {
 
     public init(rules: [Rule]) {
         self.rules = rules
+    }
+
+    /// The complete candidate in the same JSON schema accepted by the reader.
+    public func encoded() throws -> Data {
+        let objects: [[String: Any]] = rules.map { rule in
+            let names = Modifiers.table.compactMap { entry in
+                rule.trigger.modifiers.contains(entry.modifier) ? entry.names[0] : nil
+            }
+            let action: [String: String] = switch rule.action {
+            case .keys(let keys): ["keys": keys.description]
+            case .shell(let command): ["shell": command]
+            }
+            return ["trigger": ["edge": rule.trigger.edge.rawValue, "modifiers": names], "action": action]
+        }
+        var data = try JSONSerialization.data(withJSONObject: ["rules": objects],
+                                               options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        data.append(0x0A)
+        return data
     }
 
     /// Parses and validates the config JSON. Every problem names its location, such as `rules[0].trigger.edge`.

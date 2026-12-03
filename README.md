@@ -62,7 +62,9 @@ Cue registers the app you are running, so launch the copy you want at login, for
 
 ## Configure
 
-Choose **Edit Rules…** in the Cue menu to browse your active rules. Select a rule to see its screen edge, exact modifiers and action. The window follows valid changes to the file. If a reload fails, it shows the error alongside the last rules that loaded. Choose **Open Config** to edit the JSON.
+Choose **Edit Rules…** in the Cue menu and select a rule. Changing **Screen edge** updates the diagram. **Save rule** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard changes** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
+
+**Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest rules** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
 
 Rules live in `~/.config/cue/config.json`. Cue creates it on first launch with no rules:
 
