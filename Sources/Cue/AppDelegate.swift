@@ -81,13 +81,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func apply(_ result: Result<Config, ConfigError>, force: Bool) {
         let before = config
         config.apply(result)
+        // The editor may have saved since the previous watcher delivery.
+        ruleEditor?.browser.update(config)
         guard force || config != before else { return }
         if let error = config.error {
             log.error("config error: \(error.description, privacy: .public)")
         } else {
             log.info("loaded \(self.config.rules.count) rule(s) from \(self.configURL.path(percentEncoded: false), privacy: .public)")
         }
-        ruleEditor?.browser.update(config)
         // Setting rules cancels a rule waiting out its dwell; an unchanged rule set must not.
         if config.rules != before.rules {
             watcher.setRules(config.rules)
@@ -95,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func editRules() {
-        let editor = ruleEditor ?? RuleEditorWindow(config: config)
+        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL)
         ruleEditor = editor
         NSApp.activate(ignoringOtherApps: true)
         editor.showWindow(nil)

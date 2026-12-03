@@ -1,0 +1,93 @@
+import CueCore
+import Foundation
+import Observation
+
+/// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
+@MainActor @Observable
+final class RuleBrowser {
+    private let url: URL
+    private(set) var config = ConfigState()
+    private var original: Config?
+    private var draft: Rule?
+    private(set) var saveError: String?
+    var selection: Trigger?
+
+    init(url: URL = ConfigFile.defaultURL) {
+        self.url = url
+    }
+
+    var listedRules: [Rule] { original?.rules ?? config.rules }
+    var isDirty: Bool { draft != nil }
+    var hasExternalChanges: Bool { original.map { $0.rules != config.rules } ?? false }
+
+    private var originalRule: Rule? { listedRules.first { $0.trigger == selection } }
+    var selectedRule: Rule? { draft ?? originalRule }
+
+    var candidate: Config {
+        var rules = listedRules
+        if let draft, let index = rules.firstIndex(where: { $0.trigger == selection }) {
+            rules[index] = draft
+        }
+        return Config(rules: rules)
+    }
+
+    func update(_ config: ConfigState) {
+        self.config = config
+        if !isDirty && originalRule == nil {
+            selection = config.rules.first?.trigger
+        }
+    }
+
+    func edit(_ change: (inout Rule) -> Void) {
+        guard var rule = selectedRule else { return }
+        change(&rule)
+        saveError = nil
+        if rule == originalRule {
+            discard()
+        } else {
+            original = original ?? Config(rules: config.rules)
+            draft = rule
+        }
+    }
+
+    func discard() {
+        draft = nil
+        original = nil
+        saveError = nil
+        update(config)
+    }
+
+    // A trigger is unique within a valid file. Never infer the identity of a removed rule from its index.
+    private var rebasedRule: Rule? {
+        guard let draft, let originalRule,
+              var latest = config.rules.first(where: { $0.trigger == originalRule.trigger }) else { return nil }
+        if draft.action != originalRule.action {
+            guard latest.action == originalRule.action || latest.action == draft.action else { return nil }
+            latest.action = draft.action
+        }
+        latest.trigger = draft.trigger
+        return latest
+    }
+
+    var canReapply: Bool { config.error == nil && rebasedRule != nil }
+
+    func reapply() {
+        guard hasExternalChanges, canReapply, let rule = rebasedRule else { return }
+        discard()
+        edit { $0 = rule }
+    }
+
+    func save() {
+        guard let original, let draft else { return }
+        let candidate = candidate
+        do {
+            try ConfigFile.save(candidate, replacing: original, at: url)
+            config.apply(.success(candidate))
+            selection = draft.trigger
+            discard()
+        } catch {
+            config.apply(ConfigFile.read(from: url))
+            saveError = (error as? ConfigError)?.description ?? error.localizedDescription
+        }
+    }
+}

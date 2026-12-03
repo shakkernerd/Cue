@@ -37,6 +37,24 @@ public struct Config: Equatable, Sendable {
         self.rules = rules
     }
 
+    /// The complete candidate in the same JSON schema accepted by the reader.
+    public func encoded() throws -> Data {
+        let objects: [[String: Any]] = rules.map { rule in
+            let names = Modifiers.table.compactMap { entry in
+                rule.trigger.modifiers.contains(entry.modifier) ? entry.names[0] : nil
+            }
+            let action: [String: String] = switch rule.action {
+            case .keys(let keys): ["keys": keys.description]
+            case .shell(let command): ["shell": command]
+            }
+            return ["trigger": ["edge": rule.trigger.edge.rawValue, "modifiers": names], "action": action]
+        }
+        var data = try JSONSerialization.data(withJSONObject: ["rules": objects],
+                                               options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        data.append(0x0A)
+        return data
+    }
+
     /// Parses and validates the config JSON. Every problem names its location, such as `rules[0].trigger.edge`.
     public static func parse(_ data: Data) throws(ConfigError) -> Config {
         let json: Any
