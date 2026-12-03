@@ -9,7 +9,7 @@ final class RuleEditorWindow: NSWindowController {
     init(config: ConfigState, url: URL) {
         browser = RuleBrowser(url: url)
         browser.update(config)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
+        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Cue Rules"
@@ -69,7 +69,12 @@ private struct RuleEditorView: View {
                                     case .keys(let keys):
                                         LabeledContent("Perform", value: "Send keystroke")
                                         Divider()
-                                        LabeledContent("Shortcut", value: keys.description)
+                                        LabeledContent("Shortcut") {
+                                            ShortcutRecorder(keys: keys) { shortcut in
+                                                browser.edit { $0.action = .keys(shortcut) }
+                                            }
+                                            .id(browser.selection)
+                                        }
                                     case .shell(let command):
                                         LabeledContent("Perform", value: "Run shell command")
                                         Divider()
