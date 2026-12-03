@@ -10,6 +10,7 @@ let package = Package(
     targets: [
         .target(name: "CueCore"),
         .executableTarget(name: "Cue", dependencies: ["CueCore"]),
+        .testTarget(name: "CueTests", dependencies: ["Cue", "CueCore"]),
         .testTarget(name: "CueCoreTests", dependencies: ["CueCore"]),
     ]
 )

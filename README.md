@@ -62,6 +62,8 @@ Cue registers the app you are running, so launch the copy you want at login, for
 
 ## Configure
 
+Choose **Edit Rules…** in the Cue menu to browse your active rules. Select a rule to see its screen edge, exact modifiers and action. The window follows valid changes to the file. If a reload fails, it shows the error alongside the last rules that loaded. Choose **Open Config** to edit the JSON.
+
 Rules live in `~/.config/cue/config.json`. Cue creates it on first launch with no rules:
 
 ```json
