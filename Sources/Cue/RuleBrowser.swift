@@ -2,16 +2,33 @@ import CueCore
 import Foundation
 import Observation
 
+enum RuleActionKind {
+    case keys, shell
+
+    init(_ action: Action) {
+        switch action {
+        case .keys: self = .keys
+        case .shell: self = .shell
+        }
+    }
+}
+
 /// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
 @MainActor @Observable
 final class RuleBrowser {
+    private static let initialShortcut = try! KeySpec.parse("ctrl+shift+4")
     private let url: URL
     private(set) var config = ConfigState()
     private var original: Config?
     private var draft: Rule?
     private(set) var isCreating = false
     private(set) var saveError: String?
-    var selection: Trigger?
+    private var alternateAction: Action?
+    var selection: Trigger? {
+        didSet {
+            if oldValue != selection { alternateAction = nil }
+        }
+    }
 
     init(url: URL = ConfigFile.defaultURL) {
         self.url = url
@@ -39,18 +56,21 @@ final class RuleBrowser {
     }
 
     func update(_ config: ConfigState) {
+        let previousAction = selectedRule?.action
         self.config = config
         if !isDirty && originalRule == nil {
             selection = config.rules.first?.trigger
         }
+        if previousAction != selectedRule?.action { alternateAction = nil }
     }
 
     func newRule() {
         guard !isDirty, config.error == nil else { return }
         original = Config(rules: config.rules)
+        alternateAction = nil
         isCreating = true
         draft = Rule(trigger: Trigger(edge: .right, modifiers: .control),
-                     action: .keys(try! KeySpec.parse("ctrl+shift+4")))
+                     action: .keys(Self.initialShortcut))
         saveError = nil
     }
 
@@ -76,8 +96,32 @@ final class RuleBrowser {
         }
     }
 
+    /// Keep the value of the other control while switching within this rule.
+    func selectActionKind(_ kind: RuleActionKind) {
+        guard let current = selectedRule?.action, RuleActionKind(current) != kind else { return }
+        let next: Action
+        if let alternateAction, RuleActionKind(alternateAction) == kind {
+            next = alternateAction
+        } else {
+            switch kind {
+            case .shell: next = .shell("")
+            case .keys: next = .keys(Self.initialShortcut)
+            }
+        }
+        let owner = selection
+        edit { $0.action = next }
+        // Returning to the original action can discard the draft and select a surviving rule.
+        if selection == owner && selectedRule?.action == next { alternateAction = current }
+    }
+
+    var hasBlankCommand: Bool {
+        guard case .shell(let command) = selectedRule?.action else { return false }
+        return command.allSatisfy(\.isWhitespace)
+    }
+
     func discard() {
         isCreating = false
+        alternateAction = nil
         draft = nil
         original = nil
         saveError = nil
