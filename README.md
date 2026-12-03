@@ -72,6 +72,8 @@ For a **Send keystroke** action, click the current shortcut and press the new co
 
 **Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest rules** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
 
+Choose **JSON** to inspect the complete configuration that **Save rule** would write, including unsaved changes and the other rules in order. The JSON is read-only. Choose **Editor** to return to the same rule and draft.
+
 Rules live in `~/.config/cue/config.json`. Cue creates it on first launch with no rules:
 
 ```json
