@@ -52,3 +52,50 @@ import Testing
     #expect(captured.last == (try KeySpec.parse("cmd+s")))
     #expect(!button.recording)
 }
+
+@MainActor
+@Test func heldShortcutIsConsumedAcrossFocusChangesUntilReleased() throws {
+    _ = NSApplication.shared
+    let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+                                         styleMask: .titled, backing: .buffered, defer: true)
+    let button = ShortcutButton()
+    let nextResponder = KeyDownCounter()
+    window.contentView?.addSubview(button)
+    window.contentView?.addSubview(nextResponder)
+
+    func commandS(_ type: NSEvent.EventType = .keyDown, repeating: Bool = false) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: .command, timestamp: 0,
+                                      windowNumber: window.windowNumber, context: nil, characters: "s",
+                                      charactersIgnoringModifiers: "s", isARepeat: repeating,
+                                      keyCode: UInt16(kVK_ANSI_S)))
+    }
+
+    button.performClick(nil)
+    #expect(window.performKeyEquivalent(with: try commandS()))
+    #expect(!button.recording)
+    #expect(window.makeFirstResponder(nextResponder))
+    window.resignKey()
+    #expect(window.performKeyEquivalent(with: try commandS(repeating: true)))
+    window.sendEvent(try commandS(repeating: true))
+    #expect(nextResponder.keyDownCount == 0)
+
+    window.sendEvent(try commandS(.keyUp))
+    #expect(!window.performKeyEquivalent(with: try commandS()))
+    window.sendEvent(try commandS())
+    #expect(nextResponder.keyDownCount == 1)
+
+    // A release can be delivered elsewhere while the editor is inactive.
+    button.performClick(nil)
+    window.sendEvent(try commandS())
+    #expect(!button.recording)
+    #expect(window.makeFirstResponder(nextResponder))
+    #expect(!window.performKeyEquivalent(with: try commandS()))
+    window.sendEvent(try commandS(repeating: true))
+    #expect(nextResponder.keyDownCount == 2)
+}
+
+private final class KeyDownCounter: NSView {
+    private(set) var keyDownCount = 0
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) { keyDownCount += 1 }
+}

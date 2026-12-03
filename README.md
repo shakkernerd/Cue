@@ -66,7 +66,7 @@ Choose **Edit Rules…** in the Cue menu and select a rule. Changing **Screen ed
 
 Choose **New rule** to start a draft from an empty or populated list. **Cancel** returns to the previous selection. **Save rule** appends the draft after the existing rules and selects it.
 
-For a **Send keystroke** action, click the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. Choose **Save rule** to apply it.
+For a **Send keystroke** action, click the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save rule**, to apply your changes.
 
 **Try gesture** moves the illustrated pointer to the selected edge using the draft’s modifiers and waits for the usual dwell. The preview reports a match and skips the action. You can cancel a run or try it again before saving.
 
