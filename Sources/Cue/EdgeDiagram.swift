@@ -41,10 +41,10 @@ struct TriggerControls: View {
     }
 }
 
-private struct EdgeDiagram: View {
+struct EdgeDiagram: View {
     let edge: CueCore.Edge
     let phase: GestureSimulation.Phase
-    let select: (CueCore.Edge) -> Void
+    var select: ((CueCore.Edge) -> Void)?
     @FocusState private var focusedEdge: CueCore.Edge?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -84,10 +84,12 @@ private struct EdgeDiagram: View {
                 }
                 .accessibilityHidden(true)
                 .overlay {
-                    edgeButton(.left, arrow: "arrow.left", in: size)
-                    edgeButton(.right, arrow: "arrow.right", in: size)
-                    edgeButton(.top, arrow: "arrow.up", in: size)
-                    edgeButton(.bottom, arrow: "arrow.down", in: size)
+                    if let select {
+                        edgeButton(.left, arrow: "arrow.left", in: size, select: select)
+                        edgeButton(.right, arrow: "arrow.right", in: size, select: select)
+                        edgeButton(.top, arrow: "arrow.up", in: size, select: select)
+                        edgeButton(.bottom, arrow: "arrow.down", in: size, select: select)
+                    }
                 }
             }
             .aspectRatio(1.72, contentMode: .fit)
@@ -98,7 +100,8 @@ private struct EdgeDiagram: View {
         .accessibilityLabel("Screen edge")
     }
 
-    private func edgeButton(_ side: CueCore.Edge, arrow: String, in size: CGSize) -> some View {
+    private func edgeButton(_ side: CueCore.Edge, arrow: String, in size: CGSize,
+                            select: @escaping (CueCore.Edge) -> Void) -> some View {
         let selected = side == edge
         let vertical = side == .left || side == .right
         let name = "\(side.rawValue.capitalized) edge"
