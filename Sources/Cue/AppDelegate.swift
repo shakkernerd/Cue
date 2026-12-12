@@ -226,12 +226,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateIcon() {
-        let active = tap.isRunning
-        let image = NSImage(
-            systemSymbolName: active ? "cursorarrow.rays" : "cursorarrow.slash",
-            accessibilityDescription: active ? "Cue" : "Cue (inactive)")
+        let symbol: String
+        let description: String
+        if watcher.isPaused {
+            (symbol, description) = ("pause.circle", "Cue is paused")
+        } else if tap.isRunning {
+            (symbol, description) = ("cursorarrow.rays", "Cue")
+        } else {
+            (symbol, description) = ("cursorarrow.slash", "Cue (inactive)")
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
         image?.isTemplate = true
         statusItem?.button?.image = image
+    }
+
+    @objc private func togglePause() {
+        watcher.isPaused.toggle()
+        updateIcon()
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -259,6 +270,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(Self.action("Edit Rules…", #selector(editRules), target: self))
+        let paused = watcher.isPaused
+        let title = paused ? "Resume Cue" : "Pause Cue"
+        let pause = trusted && (paused || count > 0)
+            ? Self.action(title, #selector(togglePause), target: self)
+            : Self.info(title)
+        pause.image = NSImage(systemSymbolName: paused ? "play" : "pause", accessibilityDescription: nil)
+        menu.addItem(pause)
         menu.addItem(Self.action("Open Config", #selector(openConfig), key: ",", target: self))
         menu.addItem(Self.action("Reload Config", #selector(reloadConfigFromMenu), key: "r", target: self))
         menu.addItem(.separator())

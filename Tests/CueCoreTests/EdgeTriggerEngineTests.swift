@@ -68,6 +68,32 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
         #expect(deadline(at: 1.35) == usbc)
     }
 
+    @Test mutating func pauseDiscardsTheDeadlineEvenIfResumedBeforeItPasses() {
+        move(rightEdge, pushRight, at: 0)
+        #expect(engine.pending?.rule == usbc)
+        engine.isPaused = true
+        #expect(engine.pending == nil)
+        engine.isPaused = false
+        #expect(deadline(at: 0.15) == nil)
+        move(rightEdge, .zero, at: 0.2)
+        #expect(engine.pending == nil)
+    }
+
+    @Test mutating func pausePreservesOneFirePerArrivalAndObservesDepartures() {
+        move(rightEdge, pushRight, at: 0)
+        #expect(deadline(at: 0.15) == usbc)
+        engine.isPaused = true
+        engine.isPaused = false
+        move(rightEdge, pushRight, at: 0.2)
+        #expect(engine.pending == nil)
+
+        engine.isPaused = true
+        move(inside, pushLeft, at: 0.3)
+        engine.isPaused = false
+        move(rightEdge, pushRight, at: 0.4)
+        #expect(deadline(at: 0.55) == usbc)
+    }
+
     @Test mutating func quickPassDoesNotFire() {
         move(rightEdge, pushRight, at: 0)
         move(inside, pushLeft, at: 0.1)
@@ -176,6 +202,38 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
         #expect(fired.first?.rule == usbc)
         if let at = fired.first?.at { #expect(at - start >= 0.150) }
         #expect(watcher.pending == nil)
+    }
+
+    @Test func pauseCancelsTheTimerAndReloadWaitsForANewPush() async throws {
+        var fired: [Rule] = []
+        var inputReads = 0
+        let watcher = EdgeWatcher(
+            rules: [usbc],
+            environment: EdgeWatcher.Environment(layout: { layout }, currentInput: {
+                inputReads += 1
+                return (leftEdge, .control)
+            }),
+            fire: { fired.append($0) }
+        )
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending?.rule == usbc)
+        watcher.isPaused = true
+        #expect(watcher.pending == nil)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(inputReads == 0)
+
+        watcher.setRules([hdmi])
+        watcher.pointerMoved(to: leftEdge, delta: pushLeft, modifiers: .control)
+        #expect(watcher.pending == nil)
+        #expect(fired.isEmpty)
+
+        watcher.isPaused = false
+        #expect(watcher.pending == nil)
+        watcher.pointerMoved(to: leftEdge, delta: pushLeft, modifiers: .control)
+        try await Task.sleep(for: .milliseconds(300))
+        watcher.pointerMoved(to: leftEdge, delta: pushLeft, modifiers: .control)
+        #expect(watcher.pending == nil)
+        #expect(fired == [hdmi])
     }
 
     @Test func leavingBeforeTheDwellCancelsTheTimer() async throws {

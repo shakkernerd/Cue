@@ -45,6 +45,12 @@ macOS may ask you to allow the login item. Until you do, the item shows a dash i
 
 Cue registers the app you are running, so launch the copy you want at login, for example the one in `/Applications`, before turning it on.
 
+## Pause and resume
+
+Choose **Pause Cue** in the menu bar to cancel a gesture in progress and stop new shortcuts and shell commands. Commands already running continue. You can still edit rules, reload the config and use **Try gesture**.
+
+Choose **Resume Cue** and push into an edge again to use the latest valid rules. Pausing leaves the config unchanged and ends when you quit Cue.
+
 ## How a trigger fires
 
 Cue listens for pointer movement without blocking, delaying or changing it. The gesture detector reads modifier flags from pointer events and checks the current modifiers again at the end of the pause. It doesn’t monitor keystrokes.
