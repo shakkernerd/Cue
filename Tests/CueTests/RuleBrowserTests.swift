@@ -73,7 +73,7 @@ import Testing
     #expect(browser.selectedRule?.action == right.action)
     right.trigger.edge = .bottom
     let expected = Config(rules: [right, left])
-    let preview = try browser.candidate.encoded()
+    let preview = try #require(browser.candidate).encoded()
     #expect(try Config.parse(preview) == expected)
     #expect(try ConfigFile.read(from: link).get() == external)
     browser.save()
@@ -220,15 +220,27 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.newRule()
     browser.edit { $0.trigger.edge = .bottom }
     browser.newRule()
-    #expect(browser.candidate.rules.count == initial.rules.count + 1)
-    #expect(browser.selectedRule?.trigger.edge == .bottom)
+    #expect(browser.selectedDraft?.trigger.edge == .bottom)
+    #expect(browser.selectedDraft?.action == nil)
+    #expect(browser.selectedRule == nil)
+    #expect(browser.candidate == nil)
+    browser.save()
+    #expect(browser.isCreating)
+    #expect(try Data(contentsOf: file) == bytes)
     browser.discard()
     #expect(browser.selectedRule == initial.rules.last)
     #expect(try Data(contentsOf: file) == bytes)
     #expect(!browser.isDirty)
 
     browser.newRule()
+    let keys = try KeySpec.parse("cmd+s")
+    browser.edit { $0.action = .keys(keys) }
+    browser.selectActionKind(.shell)
+    #expect(browser.candidate == nil)
+    browser.selectActionKind(.keys)
     let created = try #require(browser.selectedRule)
+    #expect(created.action == .keys(keys))
+    #expect(browser.candidate?.rules.count == initial.rules.count + 1)
     browser.save()
     browser.save()
     live.apply(ConfigFile.read(from: file))
@@ -246,6 +258,8 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     try Config(rules: []).encoded().write(to: file)
     let browser = RuleBrowser(url: file)
     browser.newRule()
+    browser.selectActionKind(.shell)
+    browser.edit { $0.action = .shell("echo draft") }
     let draft = try #require(browser.selectedRule)
     let external = Rule(trigger: draft.trigger, action: .shell("external"))
     let bytes = try Config(rules: [external]).encoded()
@@ -282,13 +296,14 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.update(live)
 
     browser.selectActionKind(.shell)
-    #expect(browser.hasBlankCommand)
+    #expect(browser.selectedDraft?.action == .shell(""))
+    #expect(browser.candidate == nil)
     browser.edit { $0.action = .shell(" \t\n") }
     browser.save()
     #expect(browser.saveError?.contains("blank") == true)
     #expect(try ConfigFile.read(from: file).get() == initial)
     browser.edit { $0.action = .shell(command) }
-    #expect(!browser.hasBlankCommand)
+    #expect(browser.selectedRule?.action == .shell(command))
     browser.selectActionKind(.keys)
     #expect(browser.selectedRule == rule)
     browser.selectActionKind(.shell)
@@ -300,7 +315,9 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(!FileManager.default.fileExists(atPath: marker.path))
     browser.selection = sibling.trigger
     browser.selectActionKind(.keys)
-    #expect(browser.selectedRule?.action == .keys(try .parse("ctrl+shift+4")))
+    #expect(browser.selectedDraft?.kind == .keys)
+    #expect(browser.selectedRule == nil)
+    #expect(browser.candidate == nil)
     browser.discard()
     #expect(browser.selectedRule == sibling)
 }
@@ -322,7 +339,7 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.selectActionKind(.keys)
     #expect(browser.selectedRule == second)
     browser.selectActionKind(.shell)
-    #expect(browser.selectedRule?.action == .shell(""))
+    #expect(browser.selectedDraft?.action == .shell(""))
 }
 
 @MainActor
@@ -338,11 +355,34 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(!browser.isDirty && browser.selectedRule == original)
     browser.newRule()
     browser.selectActionKind(.shell)
-    #expect(browser.hasBlankCommand)
+    #expect(browser.selectedDraft?.action == .shell(""))
+    #expect(browser.candidate == nil)
     browser.edit { $0.action = .shell("printf 'cancelled new rule'") }
     browser.discard()
     #expect(browser.selectedRule == original)
     browser.newRule()
     browser.selectActionKind(.shell)
-    #expect(browser.hasBlankCommand)
+    #expect(browser.selectedDraft?.action == .shell(""))
+    #expect(browser.candidate == nil)
+}
+
+@MainActor
+@Test func newDraftUsesAnAvailableTriggerUntilAllAreTaken() throws {
+    let browser = RuleBrowser()
+    var config = ConfigState()
+    var rules: [Rule] = []
+    for count in 0..<64 {
+        browser.newRule()
+        let trigger = try #require(browser.selectedDraft?.trigger)
+        #expect(!rules.contains { $0.trigger == trigger })
+        if count == 0 { #expect(trigger == Trigger(edge: .right, modifiers: .control)) }
+        if count == 16 { #expect(trigger.modifiers.isEmpty) }
+        rules.append(Rule(trigger: trigger, action: .shell("true")))
+        browser.discard()
+        config.apply(.success(Config(rules: rules)))
+        browser.update(config)
+    }
+    #expect(browser.availableTrigger == nil)
+    browser.newRule()
+    #expect(!browser.isDirty)
 }

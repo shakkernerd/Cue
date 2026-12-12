@@ -70,13 +70,13 @@ Choose **Edit Rules…** in the Cue menu and select a rule. Changing **Screen ed
 
 ### Creating a rule
 
-Choose **New rule** to start a draft from an empty or populated list. **Cancel** returns to the previous selection. **Save rule** appends the draft after the existing rules and selects it.
+Choose **New rule** to start with an unused edge and modifier combination. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save rule**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save rule** appends the draft after the existing rules and selects it.
 
 ### Choosing an action
 
-For a **Send keystroke** action, click the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save rule**, to apply your changes.
+For a **Keystroke** action, click **Press to record** or the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save rule**, to apply your changes.
 
-Under **Action**, choose **Run shell command** and enter the command exactly as you would in your shell, including quotes, pipes and redirection. A blank command cannot be saved. Switch **Perform** back to **Send keystroke** to use a shortcut. Editing and saving a command never runs it. Cue runs the saved command when you trigger the rule.
+Under **Action**, choose **Shell command** and enter the command exactly as you would in your shell, including quotes, pipes and redirection. A blank command cannot be saved. Switch back to **Keystroke** to use a shortcut. Only the selected action is saved. Editing and saving a command never runs it. Cue runs the saved command when you trigger the rule.
 
 **Try gesture** moves the illustrated pointer to the selected edge using the draft’s modifiers and waits for the usual dwell. The preview reports a match and skips the action. You can cancel a run or try it again before saving.
 

@@ -4,23 +4,41 @@ import Observation
 
 enum RuleActionKind {
     case keys, shell
+}
 
-    init(_ action: Action) {
-        switch action {
-        case .keys: self = .keys
-        case .shell: self = .shell
-        }
+/// A missing action means the recorder is waiting for its first shortcut.
+struct RuleDraft: Equatable {
+    var trigger: Trigger
+    var action: Action?
+
+    init(trigger: Trigger, action: Action? = nil) {
+        self.trigger = trigger
+        self.action = action
+    }
+
+    init(_ rule: Rule) {
+        self.init(trigger: rule.trigger, action: rule.action)
+    }
+
+    var kind: RuleActionKind {
+        if case .shell = action { return .shell }
+        return .keys
+    }
+
+    var rule: Rule? {
+        guard let action else { return nil }
+        if case .shell(let command) = action, command.allSatisfy(\.isWhitespace) { return nil }
+        return Rule(trigger: trigger, action: action)
     }
 }
 
 /// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
 @MainActor @Observable
 final class RuleBrowser {
-    private static let initialShortcut = try! KeySpec.parse("ctrl+shift+4")
     private let url: URL
     private(set) var config = ConfigState()
     private var original: Config?
-    private var draft: Rule?
+    private var draft: RuleDraft?
     private(set) var isCreating = false
     private(set) var saveError: String?
     private var alternateAction: Action?
@@ -41,11 +59,13 @@ final class RuleBrowser {
     private var originalRule: Rule? {
         isCreating ? nil : listedRules.first { $0.trigger == selection }
     }
-    var selectedRule: Rule? { draft ?? originalRule }
+    var selectedDraft: RuleDraft? { draft ?? originalRule.map(RuleDraft.init) }
+    var selectedRule: Rule? { selectedDraft?.rule }
 
-    var candidate: Config {
+    var candidate: Config? {
         var rules = listedRules
         if let draft {
+            guard let draft = draft.rule else { return nil }
             if isCreating {
                 rules.append(draft)
             } else if let index = rules.firstIndex(where: { $0.trigger == selection }) {
@@ -56,29 +76,49 @@ final class RuleBrowser {
     }
 
     func update(_ config: ConfigState) {
-        let previousAction = selectedRule?.action
+        let previousAction = selectedDraft?.action
         self.config = config
         if !isDirty && originalRule == nil {
             selection = config.rules.first?.trigger
         }
-        if previousAction != selectedRule?.action { alternateAction = nil }
+        if previousAction != selectedDraft?.action { alternateAction = nil }
+    }
+
+    /// Prefer a single modifier, then none, before offering combinations.
+    private static let modifierChoices: [Modifiers] = {
+        let singles: [Modifiers] = [.control, .option, .shift, .command]
+        var combinations: [Modifiers] = [[]]
+        for modifier in singles {
+            combinations += combinations.map { $0.union(modifier) }
+        }
+        return singles + combinations.filter { !singles.contains($0) }
+    }()
+
+    var availableTrigger: Trigger? {
+        let used = Set(config.rules.map(\.trigger))
+        for modifiers in Self.modifierChoices {
+            for edge in [Edge.right, .left, .top, .bottom] {
+                let trigger = Trigger(edge: edge, modifiers: modifiers)
+                if !used.contains(trigger) { return trigger }
+            }
+        }
+        return nil
     }
 
     func newRule() {
-        guard !isDirty, config.error == nil else { return }
+        guard !isDirty, config.error == nil, let trigger = availableTrigger else { return }
         original = Config(rules: config.rules)
         alternateAction = nil
         isCreating = true
-        draft = Rule(trigger: Trigger(edge: .right, modifiers: .control),
-                     action: .keys(Self.initialShortcut))
+        draft = RuleDraft(trigger: trigger)
         saveError = nil
     }
 
-    func edit(_ change: (inout Rule) -> Void) {
-        guard var rule = selectedRule else { return }
+    func edit(_ change: (inout RuleDraft) -> Void) {
+        guard var rule = selectedDraft else { return }
         change(&rule)
         saveError = nil
-        if rule == originalRule {
+        if rule == originalRule.map(RuleDraft.init) {
             discard()
         } else {
             original = original ?? Config(rules: config.rules)
@@ -98,25 +138,12 @@ final class RuleBrowser {
 
     /// Keep the value of the other control while switching within this rule.
     func selectActionKind(_ kind: RuleActionKind) {
-        guard let current = selectedRule?.action, RuleActionKind(current) != kind else { return }
-        let next: Action
-        if let alternateAction, RuleActionKind(alternateAction) == kind {
-            next = alternateAction
-        } else {
-            switch kind {
-            case .shell: next = .shell("")
-            case .keys: next = .keys(Self.initialShortcut)
-            }
-        }
+        guard let current = selectedDraft, current.kind != kind else { return }
+        let next = alternateAction ?? (kind == .shell ? .shell("") : nil)
         let owner = selection
         edit { $0.action = next }
         // Returning to the original action can discard the draft and select a surviving rule.
-        if selection == owner && selectedRule?.action == next { alternateAction = current }
-    }
-
-    var hasBlankCommand: Bool {
-        guard case .shell(let command) = selectedRule?.action else { return false }
-        return command.allSatisfy(\.isWhitespace)
+        if selection == owner && selectedDraft?.action == next { alternateAction = current.action }
     }
 
     func discard() {
@@ -129,9 +156,10 @@ final class RuleBrowser {
     }
 
     // A trigger is unique within a valid file. Never infer the identity of a removed rule from its index.
-    private var rebasedRule: Rule? {
+    private var rebasedRule: RuleDraft? {
         guard let draft, let originalRule,
-              var latest = config.rules.first(where: { $0.trigger == originalRule.trigger }) else { return nil }
+              let live = config.rules.first(where: { $0.trigger == originalRule.trigger }) else { return nil }
+        var latest = RuleDraft(live)
         if draft.action != originalRule.action {
             guard latest.action == originalRule.action || latest.action == draft.action else { return nil }
             latest.action = draft.action
@@ -156,7 +184,10 @@ final class RuleBrowser {
 
     func save() {
         guard let original, let draft else { return }
-        let candidate = candidate
+        guard let candidate else {
+            saveError = draft.kind == .keys ? "Record a shortcut before saving." : "The command can’t be blank."
+            return
+        }
         do {
             try ConfigFile.save(candidate, replacing: original, at: url)
             config.apply(.success(candidate))
