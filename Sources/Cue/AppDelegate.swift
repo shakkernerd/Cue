@@ -171,10 +171,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Discard a dwell from a lost tap even when the immediate retry succeeds.
             watcher.setRules(config.rules)
         }
-        if !trusted || enabled == 0 {
+        if !trusted || !watcher.needsPointerEvents {
             tap.stop()
             running = false
-        } else if !running && !watcher.isPaused {
+        } else if !running && enabled > 0 && !watcher.isPaused {
             running = tap.start()
             if running {
                 log.info("watching \(self.layout.frames.map { NSStringFromRect($0) }, privacy: .public)")
@@ -228,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timeline.debug(
             "move t=\(EdgeWatcher.uptime(), format: .fixed(precision: 4)) x=\(location.x) y=\(location.y) dx=\(delta.dx) dy=\(delta.dy) flags=0x\(String(event.flags.rawValue, radix: 16), privacy: .public) mods=\(modifiers.description, privacy: .public)")
         logTransition(from: before)
+        if !watcher.needsPointerEvents { tap.stop() }
     }
 
     private func logTransition(from before: EdgeTriggerEngine.Pending?) {

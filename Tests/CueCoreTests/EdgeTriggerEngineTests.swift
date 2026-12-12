@@ -217,6 +217,19 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
         watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
         try await Task.sleep(for: .milliseconds(300))
         #expect(fired == [usbc])
+
+        watcher.setRules([disabled])
+        #expect(watcher.needsPointerEvents)
+        watcher.setRules([usbc])
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending == nil)
+        watcher.setRules([disabled])
+        watcher.pointerMoved(to: leftEdge, delta: pushLeft, modifiers: .control)
+        #expect(!watcher.needsPointerEvents)
+        watcher.setRules([usbc])
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending?.rule == usbc)
+        watcher.setRules([])
     }
 
     /// The dwell runs on a real timer: the rule fires with no further events after the push.

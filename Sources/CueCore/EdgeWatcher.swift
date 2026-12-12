@@ -47,6 +47,9 @@ public final class EdgeWatcher {
 
     package var enabledCount: Int { engine.rules.count }
 
+    /// After the last rule is disabled, still observe departure from an edge that fired.
+    package var needsPointerEvents: Bool { !engine.rules.isEmpty || !engine.spent.isEmpty }
+
     /// Pause belongs to this live watcher, independent of the loaded rules and the event tap.
     package var isPaused: Bool {
         get { engine.isPaused }
