@@ -74,7 +74,6 @@ struct AutomationMenu: View {
 
 struct AutomationSidebar: View {
     let browser: RuleBrowser
-    let onNavigate: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,12 +83,11 @@ struct AutomationSidebar: View {
                 .padding([.horizontal, .top], 16)
             ScrollViewReader { scroll in
                 List(selection: Binding(
-                    get: { browser.sidebarSelection },
-                    set: { selection in
-                        guard let selection, selection != browser.sidebarSelection else { return }
-                        browser.sidebarSelection = selection
-                        if browser.sidebarSelection == selection { onNavigate() }
-                    }
+                    get: {
+                        if case .saved(let trigger, _) = browser.pendingNavigation { return .saved(trigger) }
+                        return browser.sidebarSelection
+                    },
+                    set: { browser.sidebarSelection = $0 }
                 )) {
                     ForEach(browser.listedRules, id: \.trigger) { rule in
                         AutomationRow(rule: RuleDraft(rule), isDraft: false)
@@ -105,7 +103,6 @@ struct AutomationSidebar: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
                 .accessibilityLabel("Automations")
-                .disabled(browser.isDirty)
                 .onChange(of: browser.listedRules.map(\.trigger)) {
                     if case .saved(let trigger) = browser.sidebarSelection { scroll.scrollTo(trigger) }
                 }
@@ -120,12 +117,11 @@ struct AutomationSidebar: View {
             let full = browser.availableTrigger == nil
             Button {
                 browser.newRule()
-                onNavigate()
             } label: {
                 Label("New automation", systemImage: "plus")
                     .frame(maxWidth: .infinity)
             }
-            .disabled(browser.isDirty || browser.config.error != nil || full)
+            .disabled(browser.config.error != nil || full)
             .help(full ? "All edge and modifier combinations are in use." : "Create an automation")
             .padding(14)
         }

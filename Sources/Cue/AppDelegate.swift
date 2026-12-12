@@ -64,6 +64,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         checkAccessibility()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let editor = ruleEditor, editor.browser.isDirty else { return .terminateNow }
+        editRules()
+        guard editor.browser.pendingNavigation == nil else { return .terminateCancel }
+        editor.browser.navigate(.quit)
+        return .terminateLater
+    }
+
     @objc private func screensChanged() {
         layout = Displays.currentLayout()
         log.info("displays changed: \(self.layout.frames.map { NSStringFromRect($0) }, privacy: .public)")

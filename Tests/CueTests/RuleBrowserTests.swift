@@ -101,7 +101,9 @@ import Testing
     browser.edit { $0.trigger.edge = .right }
     try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
     defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
-    browser.save()
+    browser.navigate(.quit)
+    #expect(!browser.resolveNavigation(.save))
+    #expect(browser.pendingNavigation == nil)
     #expect(browser.saveError != nil)
     #expect(browser.isDirty)
     #expect(try Data(contentsOf: file) == bytes)
@@ -504,8 +506,12 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.selectedDraft?.automationTitle == "Shell command")
     browser.rename(saved.rules[1].trigger)
     #expect(browser.selection == first.trigger)
+    #expect(!browser.resolveNavigation(.keepEditing))
+    #expect(browser.isRenaming && browser.selection == first.trigger)
     let preview = try #require(browser.candidate).encoded()
-    browser.save()
+    browser.rename(saved.rules[1].trigger)
+    #expect(browser.resolveNavigation(.save))
+    #expect(browser.isRenaming && browser.selection == saved.rules[1].trigger)
     #expect(try Data(contentsOf: file) == preview)
     live.apply(ConfigFile.read(from: file))
     let reopened = RuleBrowser(url: file)
@@ -565,4 +571,77 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     rule.action = .shell("echo e\u{301}")
     latest.apply(.success(Config(rules: [rule])))
     #expect(!latest.hasSameBindings(as: original))
+}
+
+@MainActor
+@Test func navigationContinuesOnlyAfterASuccessfulDecision() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("first"))
+    let second = Rule(trigger: .init(edge: .top, modifiers: []), action: .shell("second"))
+    let initial = Config(rules: [first, second])
+    try initial.encoded().write(to: file)
+    var live = ConfigState()
+    live.apply(.success(initial))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+
+    browser.edit { $0.trigger = second.trigger }
+    browser.showsJSON = true
+    browser.sidebarSelection = .saved(first.trigger)
+    #expect(browser.pendingNavigation == nil)
+    browser.sidebarSelection = .saved(second.trigger)
+    browser.newRule()
+    #expect(browser.pendingNavigation == .saved(second.trigger))
+    #expect(!browser.resolveNavigation(.save))
+    #expect(browser.selection == first.trigger)
+    #expect(browser.saveError != nil && browser.isDirty && browser.showsJSON)
+    #expect(browser.pendingNavigation == nil)
+
+    browser.edit { $0.trigger.edge = .bottom }
+    browser.navigate(.quit)
+    #expect(!browser.resolveNavigation(.keepEditing))
+    #expect(browser.isDirty && browser.selectedRule?.trigger.edge == .bottom)
+    browser.newRule()
+    #expect(browser.resolveNavigation(.save))
+    #expect(browser.isCreating && !browser.showsJSON)
+    #expect(try ConfigFile.read(from: file).get().rules.map(\.trigger.edge) == [.bottom, .top])
+    browser.sidebarSelection = .saved(second.trigger)
+    #expect(browser.resolveNavigation(.discard))
+    #expect(!browser.isDirty && browser.selectedRule == second)
+}
+
+@MainActor
+@Test func pendingDestinationFollowsReorderButNeverFallsBackToAnotherRow() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("first"))
+    let second = Rule(trigger: .init(edge: .top, modifiers: []), action: .shell("second"))
+    var live = ConfigState()
+    live.apply(.success(Config(rules: [first, second])))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+
+    browser.newRule()
+    browser.navigate(.saved(second.trigger))
+    try Config(rules: [second, first]).encoded().write(to: file)
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    #expect(browser.resolveNavigation(.discard))
+    #expect(browser.selectedRule == second)
+
+    browser.edit { $0.trigger.edge = .bottom }
+    browser.navigate(.saved(first.trigger))
+    try Config(rules: [second]).encoded().write(to: file) // Before watcher delivery.
+    #expect(!browser.resolveNavigation(.discard))
+    #expect(browser.hasExternalChanges)
+    #expect(browser.pendingNavigation == nil)
+    #expect(browser.selection == second.trigger && browser.selectedRule?.trigger.edge == .bottom)
+    browser.navigate(.quit)
+    #expect(!browser.resolveNavigation(.save))
+    #expect(browser.isDirty)
+    browser.navigate(.quit)
+    #expect(browser.resolveNavigation(.discard))
+    #expect(!browser.isDirty)
+    #expect(try ConfigFile.read(from: file).get().rules == [second])
 }

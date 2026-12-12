@@ -68,7 +68,9 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 ## Configure
 
-Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations. Save or discard edits before switching.
+Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations.
+
+If you switch automations, choose **New automation** or quit Cue with an unsaved draft, choose **Save**, **Discard** or **Keep Editing**. A failed save leaves the draft open. If the automation you chose disappears from the file before you confirm, Cue keeps the draft open instead of switching to a different row.
 
 Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
