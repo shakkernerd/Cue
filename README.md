@@ -32,8 +32,10 @@ Allow Cue in **System Settings → Privacy & Security → Accessibility**.
 
 Pause at the edge for 150 ms with only Control held. Move away before pushing again.
 
-[Setup and signing](docs/guide.md#build-and-install) · [Rules and JSON](docs/guide.md#configure) · [Troubleshooting](docs/guide.md#troubleshooting) · [MIT license](LICENSE)
-
 ## Why I built Cue
 
 I share one monitor between two Macs and wanted the input to switch as I moved my mouse between them.
+
+---
+
+[Setup and signing](docs/guide.md#build-and-install) · [Rules and JSON](docs/guide.md#configure) · [Troubleshooting](docs/guide.md#troubleshooting) · [MIT license](LICENSE)
