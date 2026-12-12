@@ -121,6 +121,7 @@ struct AutomationSidebar: View {
                 Label("New automation", systemImage: "plus")
                     .frame(maxWidth: .infinity)
             }
+            .keyboardShortcut("n")
             .disabled(browser.config.error != nil || full)
             .help(full ? "All edge and modifier combinations are in use." : "Create an automation")
             .padding(14)

@@ -68,7 +68,7 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 ## Configure
 
-Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations.
+Open the Cue menu and choose **Manage Automations…** (⌘O) to open or return to the editor. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations.
 
 If you switch automations, choose **New automation** or quit Cue with an unsaved draft, choose **Save**, **Discard** or **Keep Editing**. A failed save leaves the draft open. If the automation you chose disappears from the file before you confirm, Cue keeps the draft open instead of switching to a different row.
 
@@ -76,7 +76,7 @@ Click an arrow on the illustrated display to choose an edge. With an edge button
 
 ### Creating an automation
 
-Choose **New automation** to start with an unused edge and modifier combination. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save** appends the draft after the existing rules and selects it.
+Choose **New Automation…** (⌘N) in the Cue menu or **New automation** in the sidebar. Both start a draft with an unused edge and modifier combination. You can also press ⌘N in the editor. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save** appends the draft after the existing rules and selects it.
 
 ### Naming an automation
 
@@ -94,7 +94,7 @@ Under **Action**, choose **Shell command** and enter the command exactly as you 
 
 ### External edits and JSON preview
 
-**Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest automations** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
+**Advanced → Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest automations** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
 
 Choose **JSON** to inspect the complete configuration that **Save** would write, including unsaved changes and the other rules in order. The JSON is read-only. Choose **Editor** to return to the same rule and draft. Switching to JSON stops a gesture preview. **Try gesture** returns to the editor to show the simulation.
 
@@ -108,7 +108,7 @@ Rules live in `~/.config/cue/config.json`. Cue creates it on first launch with n
 }
 ```
 
-Choose **Open Config** in the menu to edit it. Cue applies the file as soon as you save it, with no restart, however your editor saves: in place, by replacing the file, or by deleting and recreating it. **Reload Config** in the menu reads it again on demand.
+In the Cue menu, choose **Advanced → Open Config** (⌘,) to edit it. Cue applies the file as soon as you save it, with no restart, however your editor saves: in place, by replacing the file, or by deleting and recreating it. Choose **Advanced → Reload Config** (⌘R) to read it again on demand.
 
 Each rule has a `trigger` and an `action`. This configuration combines the four [README examples](../README.md). The last rule assumes you have an executable script at `~/bin/start-work.sh`. The address bar shortcut goes to the frontmost app, so use it while Safari is active.
 
