@@ -27,7 +27,7 @@ Allow Cue in **System Settings → Privacy & Security → Accessibility**.
 ## Open Terminal from the right edge
 
 1. Click Cue in the menu bar. Choose **Edit Rules…**, then **New rule**.
-2. Keep **Right** and **Control** selected. Set **Perform** to **Run shell command** and enter `open -a Terminal`.
+2. Keep **Right** and **Control** selected. Choose **Shell command** and enter `open -a Terminal`.
 3. Choose **Try gesture** to preview without running the command, then **Save rule**.
 
 Pause at the edge for 150 ms with only Control held. Move away before pushing again.

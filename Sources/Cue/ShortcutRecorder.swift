@@ -4,7 +4,7 @@ import CueCore
 import SwiftUI
 
 struct ShortcutRecorder: NSViewRepresentable {
-    let keys: KeySpec
+    let keys: KeySpec?
     let onRecord: (KeySpec) -> Void
 
     func makeNSView(context: Context) -> ShortcutButton {
@@ -77,6 +77,7 @@ final class ShortcutButton: NSButton {
         action = #selector(toggleRecording)
         toolTip = "Click to record a shortcut. Escape cancels."
         setAccessibilityLabel("Record a keyboard shortcut")
+        cancel()
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
 
@@ -97,7 +98,7 @@ final class ShortcutButton: NSButton {
 
     func cancel() {
         recording = false
-        title = shortcut?.description ?? ""
+        title = shortcut?.description ?? "Press to record"
         setAccessibilityValue(title)
     }
 

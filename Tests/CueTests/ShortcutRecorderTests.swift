@@ -59,6 +59,7 @@ import Testing
     let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
                                          styleMask: .titled, backing: .buffered, defer: true)
     let button = ShortcutButton()
+    #expect(button.title == "Press to record")
     let nextResponder = KeyDownCounter()
     window.contentView?.addSubview(button)
     window.contentView?.addSubview(nextResponder)

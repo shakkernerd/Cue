@@ -58,7 +58,7 @@ private struct RuleEditorView: View {
             }
             if showsJSON {
                 CandidateJSONView(candidate: browser.candidate)
-            } else if let rule = browser.selectedRule {
+            } else if let rule = browser.selectedDraft {
                 ScrollView {
                     HStack(alignment: .top, spacing: 24) {
                         EdgeDiagram(edge: rule.trigger.edge, phase: simulation.phase)
@@ -78,37 +78,7 @@ private struct RuleEditorView: View {
                                     ModifierControls(browser: browser)
                                 }.padding(6)
                             }
-                            GroupBox("Action") {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Picker("Perform", selection: Binding(
-                                        get: { RuleActionKind(rule.action) },
-                                        set: { browser.selectActionKind($0) }
-                                    )) {
-                                        Text("Send keystroke").tag(RuleActionKind.keys)
-                                        Text("Run shell command").tag(RuleActionKind.shell)
-                                    }
-                                    Divider()
-                                    switch rule.action {
-                                    case .keys(let keys):
-                                        LabeledContent("Shortcut") {
-                                            ShortcutRecorder(keys: keys) { shortcut in
-                                                browser.edit { $0.action = .keys(shortcut) }
-                                            }
-                                            .id(browser.selection)
-                                        }
-                                    case .shell(let command):
-                                        LabeledContent("Command") {
-                                            TextField("Command", text: Binding(
-                                                get: { command },
-                                                set: { text in browser.edit { $0.action = .shell(text) } }
-                                            ), prompt: Text("open -a Terminal"), axis: .vertical)
-                                            .lineLimit(1...4)
-                                            .font(.system(.body, design: .monospaced))
-                                            .autocorrectionDisabled()
-                                        }
-                                    }
-                                }.padding(6)
-                            }
+                            ActionControls(browser: browser, draft: rule)
                         }.frame(maxWidth: .infinity)
                     }
                 }
@@ -120,7 +90,7 @@ private struct RuleEditorView: View {
                 }
             }
 
-            if let rule = browser.selectedRule {
+            if browser.selectedDraft != nil {
                 Divider()
                 HStack {
                     Text(browser.isDirty ? "Unsaved changes" : "Saved")
@@ -134,15 +104,16 @@ private struct RuleEditorView: View {
                     Button(simulation.phase.isRunning ? "Cancel gesture" : "Try gesture") {
                         if simulation.phase.isRunning {
                             simulation.stop(showCancellation: true)
-                        } else {
+                        } else if let rule = browser.selectedRule {
                             showsJSON = false
                             simulation.start(rule)
                         }
                     }
+                    .disabled(browser.selectedRule == nil)
                     Button("Save rule") { browser.save() }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut("s")
-                        .disabled(!browser.isDirty || browser.hasBlankCommand || browser.hasExternalChanges || browser.config.error != nil)
+                        .disabled(!browser.isDirty || browser.selectedRule == nil || browser.hasExternalChanges || browser.config.error != nil)
                 }
             }
             if browser.hasExternalChanges {
@@ -165,15 +136,66 @@ private struct RuleEditorView: View {
         .onChange(of: showsJSON) {
             if showsJSON { simulation.stop() }
         }
-        .onChange(of: browser.selectedRule) { simulation.stop() }
+        .onChange(of: browser.selectedDraft) { simulation.stop() }
         .onChange(of: browser.isDirty) { simulation.stop() }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var newRuleButton: some View {
-        Button("New rule") { browser.newRule() }
-            .disabled(browser.config.error != nil)
+        let full = browser.availableTrigger == nil
+        return Button("New rule") {
+            browser.newRule()
+            showsJSON = false
+        }
+        .disabled(browser.config.error != nil || full)
+        .help(full ? "All edge and modifier combinations are in use." : "Create a rule")
+    }
+}
+
+struct ActionControls: View {
+    let browser: RuleBrowser
+    let draft: RuleDraft
+
+    var body: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Action").font(.headline)
+                    Spacer()
+                    Picker("Action type", selection: Binding(
+                        get: { draft.kind },
+                        set: { browser.selectActionKind($0) }
+                    )) {
+                        Text("Keystroke").tag(RuleActionKind.keys)
+                        Text("Shell command").tag(RuleActionKind.shell)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                if case .shell(let command) = draft.action {
+                    TextField("Shell command", text: Binding(
+                        get: { command },
+                        set: { text in browser.edit { $0.action = .shell(text) } }
+                    ), prompt: Text("open -a Terminal"), axis: .vertical)
+                    .lineLimit(1...4)
+                    .font(.system(.body, design: .monospaced))
+                    .autocorrectionDisabled()
+                } else {
+                    ShortcutRecorder(keys: shortcut) { shortcut in
+                        browser.edit { $0.action = .keys(shortcut) }
+                    }
+                    .id(browser.isCreating ? nil : browser.selection)
+                }
+            }
+            .padding(6)
+        }
+    }
+
+    private var shortcut: KeySpec? {
+        if case .keys(let keys) = draft.action { return keys }
+        return nil
     }
 }
 
@@ -206,7 +228,7 @@ private struct ModifierControls: View {
     private func button(_ modifier: Modifiers, symbol: String, compact: Bool) -> some View {
         let name = modifier.description.capitalized
         return Toggle(compact ? symbol : "\(symbol) \(name)", isOn: Binding(
-            get: { browser.selectedRule?.trigger.modifiers.contains(modifier) == true },
+            get: { browser.selectedDraft?.trigger.modifiers.contains(modifier) == true },
             set: { browser.setModifier(modifier, enabled: $0) }
         ))
         .accessibilityLabel(name)
@@ -215,10 +237,12 @@ private struct ModifierControls: View {
 }
 
 private struct CandidateJSONView: View {
-    let candidate: Config
+    let candidate: Config?
 
     var body: some View {
-        if let data = try? candidate.encoded() {
+        if candidate == nil {
+            ContentUnavailableView("Complete the action to see JSON", systemImage: "curlybraces")
+        } else if let data = try? candidate?.encoded() {
             ScrollView {
                 Text(verbatim: String(decoding: data, as: UTF8.self))
                     .font(.system(.body, design: .monospaced))
