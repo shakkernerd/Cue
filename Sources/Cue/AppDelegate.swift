@@ -26,7 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var ruleEditor: RuleEditorWindow?
     private var statusItem: NSStatusItem?
     private var trustPoll: Timer?
-    private var tapFailed = false
+    private var status = WatchingStatus.empty
+    private weak var openMenu: NSMenu?
     /// The last failed register or remove, with the status it started from.
     private var loginItemFailure: (status: LoginItemStatus, message: String)?
 
@@ -104,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !config.hasSameBindings(as: before) {
             watcher.setRules(config.rules)
         }
-        checkAccessibility()
+        refreshWatching(menu: openMenu)
     }
 
     @objc private func editRules() {
@@ -112,9 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func showEditor(emptyState: RuleBrowser.EmptyState) {
-        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL, emptyState: emptyState) { [weak self] in
-            self?.allowAccessibility()
-        }
+        let editor = ruleEditor ?? RuleEditorWindow(
+            config: config, url: configURL, emptyState: emptyState, menuDelegate: self,
+            resume: { [weak self] in self?.setPaused(false) },
+            allowAccessibility: { [weak self] in self?.allowAccessibility() })
         // A pending dwell can expire before the file watcher delivers an editor save.
         editor.browser.onWriteResult = { [weak self] result in self?.apply(result, force: false) }
         ruleEditor = editor
@@ -156,43 +158,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func checkAccessibility() {
-        updateAccessibility(trusted: AXIsProcessTrusted())
+        refreshWatching()
     }
 
-    private func updateAccessibility(trusted: Bool) {
-        ruleEditor?.browser.accessibilityAllowed = trusted
-        if trusted {
-            if !tap.isRunning { startWatching() }
-        } else if tap.isRunning {
-            stopWatching()
-            // A pending dwell must not dispatch after access was lost.
+    /// Explicit menu requests (also after a config change) always rebuild the menu. The timer
+    /// refreshes an open menu only on a transition, without re-entering menuNeedsUpdate.
+    private func refreshWatching(menu: NSMenu? = nil) {
+        let trusted = AXIsProcessTrusted()
+        let enabled = watcher.enabledCount
+        var running = tap.isRunning
+        if watcher.pending != nil && (!running || !trusted) {
+            // Discard a dwell from a lost tap even when the immediate retry succeeds.
             watcher.setRules(config.rules)
         }
+        if !trusted || !watcher.needsPointerEvents {
+            tap.stop()
+            running = false
+        } else if !running && enabled > 0 && !watcher.isPaused {
+            running = tap.start()
+            if running {
+                log.info("watching \(self.layout.frames.map { NSStringFromRect($0) }, privacy: .public)")
+            } else if status != .failed {
+                log.error("event tap could not start")
+            }
+        }
 
-        // Retry a failed tap, or wait for access while there is something to activate.
-        if tap.isRunning || (!trusted && !config.rules.contains(where: \.enabled)) {
+        let next = WatchingStatus(saved: config.rules.count, enabled: enabled,
+                                  paused: watcher.isPaused, trusted: trusted, running: running,
+                                  welcome: ruleEditor?.browser.emptyState == .welcome)
+        let changed = next != status
+        if changed {
+            status = next
+            updateIcon()
+            scheduleCheck()
+        }
+        ruleEditor?.updateStatus(next)
+        if let menu = menu ?? (changed ? openMenu : nil) {
+            populateMenu(menu, trusted: trusted)
+        }
+    }
+
+    // There is no activation notification when access is revoked while Cue is in the background.
+    private func scheduleCheck() {
+        let interval: TimeInterval
+        switch status {
+        case .needsAccess, .failed: interval = 1
+        case .watching: interval = 5
+        case .paused, .welcome, .empty, .allOff:
             trustPoll?.invalidate()
             trustPoll = nil
-        } else if trustPoll == nil {
-            trustPoll = Timer.scheduledTimer(
-                timeInterval: 1, target: self, selector: #selector(checkAccessibility), userInfo: nil, repeats: true)
+            return
         }
-    }
-
-    private func startWatching() {
-        let wasFailing = tapFailed
-        tapFailed = !tap.start()
-        if tapFailed {
-            if !wasFailing { log.error("event tap could not start") }
-        } else {
-            log.info("watching \(self.layout.frames.map { NSStringFromRect($0) }, privacy: .public)")
-        }
-        updateIcon()
-    }
-
-    private func stopWatching() {
-        tap.stop()
-        updateIcon()
+        guard trustPoll?.timeInterval != interval else { return }
+        trustPoll?.invalidate()
+        let timer = Timer(timeInterval: interval, target: self, selector: #selector(checkAccessibility),
+                          userInfo: nil, repeats: true)
+        timer.tolerance = interval * 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        trustPoll = timer
     }
 
     private func pointerMoved(_ event: CGEvent) {
@@ -205,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timeline.debug(
             "move t=\(EdgeWatcher.uptime(), format: .fixed(precision: 4)) x=\(location.x) y=\(location.y) dx=\(delta.dx) dy=\(delta.dy) flags=0x\(String(event.flags.rawValue, radix: 16), privacy: .public) mods=\(modifiers.description, privacy: .public)")
         logTransition(from: before)
+        if !watcher.needsPointerEvents { tap.stop() }
     }
 
     private func logTransition(from before: EdgeTriggerEngine.Pending?) {
@@ -218,13 +242,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func perform(_ rule: Rule) {
+        // A dwell can finish between permission or tap checks.
+        guard AXIsProcessTrusted(), tap.isRunning else {
+            log.error("not fired \(Self.describe(rule.trigger), privacy: .public): watching unavailable")
+            checkAccessibility()
+            return
+        }
         switch rule.action {
         case .keys(let spec):
-            // macOS drops posted events without the permission, which can be turned off while Cue runs.
-            guard AXIsProcessTrusted() else {
-                log.error("not fired \(Self.describe(rule.trigger), privacy: .public): Accessibility is off")
-                return
-            }
             Keystroke.post(spec)
             log.notice("fired \(Self.describe(rule.trigger), privacy: .public): keys \(spec.description, privacy: .public)")
         case .shell(let command):
@@ -261,43 +286,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateIcon() {
-        let symbol: String
-        let description: String
-        if watcher.isPaused {
-            (symbol, description) = ("pause.circle", "Cue is paused")
-        } else if tap.isRunning {
-            (symbol, description) = ("cursorarrow.rays", "Cue")
-        } else {
-            (symbol, description) = ("cursorarrow.slash", "Cue (inactive)")
-        }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
+        let image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: status.heading)
         image?.isTemplate = true
         statusItem?.button?.image = image
     }
 
     @objc private func togglePause() {
-        watcher.isPaused.toggle()
-        updateIcon()
+        setPaused(!watcher.isPaused)
     }
 
+    private func setPaused(_ paused: Bool) {
+        watcher.isPaused = paused
+        checkAccessibility()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { openMenu = menu }
+
+    func menuDidClose(_ menu: NSMenu) { openMenu = nil }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let trusted = AXIsProcessTrusted()
-        updateAccessibility(trusted: trusted)
-        populateMenu(menu, trusted: trusted)
+        refreshWatching(menu: menu)
     }
 
     func populateMenu(_ menu: NSMenu, trusted: Bool) {
         menu.removeAllItems()
 
-        if trusted {
-            menu.addItem(Self.info(tapFailed ? "Accessibility allowed, but watching failed to start" : "Accessibility: allowed"))
-        } else {
-            menu.addItem(Self.info("Accessibility: not allowed, Cue is inactive"))
+        menu.addItem(Self.info(status.heading))
+        menu.addItem(Self.info(status.summary(saved: config.rules.count)))
+        if !trusted {
             menu.addItem(Self.action("Allow in System Settings…", #selector(allowAccessibility), target: self))
+        } else if status == .failed {
+            menu.addItem(Self.action("Retry Watching", #selector(checkAccessibility), target: self))
         }
-
-        let count = config.rules.count
-        menu.addItem(Self.info(count == 0 ? "No automations" : count == 1 ? "1 automation" : "\(count) automations"))
         if let error = config.error {
             let item = Self.info("Config error: \(error.description)")
             item.toolTip = error.description
@@ -320,7 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let paused = watcher.isPaused
         let title = paused ? "Resume Cue" : "Pause Cue"
-        let pause = trusted && (paused || config.rules.contains(where: \.enabled))
+        let pause = paused || (trusted && watcher.enabledCount > 0)
             ? Self.action(title, #selector(togglePause), target: self)
             : Self.info(title)
         pause.image = NSImage(systemSymbolName: paused ? "play" : "pause", accessibilityDescription: nil)

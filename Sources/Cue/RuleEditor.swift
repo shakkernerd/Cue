@@ -6,9 +6,11 @@ import SwiftUI
 final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
     private let simulation = GestureSimulation()
     let browser: RuleBrowser
+    private let statusButton = NSButton()
+    private let statusMenu = NSMenu()
 
     init(config: ConfigState, url: URL, emptyState: RuleBrowser.EmptyState = .empty,
-         allowAccessibility: @escaping () -> Void) {
+         menuDelegate: NSMenuDelegate, resume: @escaping () -> Void, allowAccessibility: @escaping () -> Void) {
         browser = RuleBrowser(url: url, emptyState: emptyState)
         browser.update(config)
         let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 570),
@@ -16,11 +18,42 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
                               backing: .buffered, defer: false)
         window.title = "Cue"
         window.contentView = NSHostingView(rootView: RuleEditorView(
-            browser: browser, simulation: simulation, allowAccessibility: allowAccessibility))
+            browser: browser, simulation: simulation, resume: resume, allowAccessibility: allowAccessibility))
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
         window.delegate = self
+
+        statusMenu.delegate = menuDelegate
+        statusButton.title = ""
+        statusButton.target = self
+        statusButton.action = #selector(openStatusMenu)
+        statusButton.bezelStyle = .accessoryBarAction
+        statusButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        statusButton.imagePosition = .imageTrailing
+        statusButton.controlSize = .small
+        statusButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .right
+        let container = NSStackView(views: [statusButton])
+        container.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 12)
+        container.frame.size = NSSize(width: container.fittingSize.width, height: 32)
+        accessory.view = container
+        window.addTitlebarAccessoryViewController(accessory)
+    }
+
+    @objc private func openStatusMenu() {
+        statusMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: statusButton.bounds.minY), in: statusButton)
+    }
+
+    func updateStatus(_ status: WatchingStatus) {
+        if browser.watchingStatus != status { browser.watchingStatus = status }
+        guard statusButton.title != status.title else { return }
+        statusButton.title = status.title
+        statusButton.setAccessibilityLabel("Cue menu, \(status.title)")
+        if let container = statusButton.superview {
+            container.setFrameSize(NSSize(width: container.fittingSize.width, height: container.frame.height))
+        }
     }
 
     func windowWillClose(_ notification: Notification) { simulation.stop() }
@@ -32,6 +65,7 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
 private struct RuleEditorView: View {
     @Bindable var browser: RuleBrowser
     let simulation: GestureSimulation
+    let resume: () -> Void
     let allowAccessibility: () -> Void
     @FocusState private var nameFocused: Bool
 
@@ -79,7 +113,15 @@ private struct RuleEditorView: View {
                     .labelsHidden()
                     .fixedSize()
                 }
-                if browser.showsAccessNotice {
+                if browser.watchingStatus == .paused {
+                    HStack {
+                        Label("Cue is paused", systemImage: "pause.circle")
+                        Spacer()
+                        Button("Resume Cue", action: resume)
+                    }
+                } else if browser.watchingStatus == .failed {
+                    Label("Watching failed. Cue will retry automatically.", systemImage: "exclamationmark.triangle")
+                } else if browser.showsAccessNotice {
                     GroupBox {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
