@@ -182,17 +182,20 @@ import Testing
     browser.update(config)
     browser.selection = edited.trigger
 
-    browser.setModifier(.option, enabled: true)
     browser.setModifier(.shift, enabled: true)
+    browser.setModifier(.option, enabled: true)
     #expect(browser.selectedRule?.trigger.modifiers == [.control, .option, .shift, .command])
     browser.setModifier(.command, enabled: false)
+    #expect(browser.conflictingRule == nil)
     browser.setModifier(.control, enabled: false)
+    #expect(browser.conflictingRule == sibling)
     browser.save()
     #expect(browser.saveError?.contains("same edge and modifiers") == true)
     #expect(try Data(contentsOf: file) == bytes)
     #expect(browser.selectedRule?.trigger.modifiers == [.option, .shift])
 
     browser.setModifier(.shift, enabled: false)
+    #expect(browser.conflictingRule == nil)
     browser.setModifier(.option, enabled: false)
     #expect(browser.saveError == nil)
     #expect(try Data(contentsOf: file) == bytes)
@@ -220,6 +223,11 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.selection = initial.rules.last?.trigger
 
     browser.newRule()
+    if let selected = initial.rules.last {
+        browser.edit { $0.trigger = selected.trigger }
+        #expect(browser.selectedRule == nil)
+        #expect(browser.conflictingRule == selected)
+    }
     browser.edit { $0.trigger.edge = .bottom }
     browser.newRule()
     #expect(browser.selectedDraft?.trigger.edge == .bottom)
@@ -268,6 +276,11 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     try bytes.write(to: file)
     browser.save()
     #expect(browser.hasExternalChanges)
+    #expect(browser.conflictingRule == external)
+    browser.navigate(.saved(external.trigger))
+    #expect(browser.pendingNavigation == .saved(external.trigger))
+    #expect(!browser.resolveNavigation(.keepEditing))
+    #expect(browser.selectedRule == draft)
     browser.reapply()
     browser.save()
     #expect(browser.saveError?.contains("same edge") == true)
@@ -644,4 +657,42 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.resolveNavigation(.discard))
     #expect(!browser.isDirty)
     #expect(try ConfigFile.read(from: file).get().rules == [second])
+}
+
+@MainActor
+@Test func conflictNavigationTracksTheLiveOwnerAndProtectsTheDraft() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let source = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .shell("true"))
+    var target = Rule(trigger: Trigger(edge: .right, modifiers: []), action: .shell("echo private"))
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    func reload(_ rules: [Rule]) throws {
+        try Config(rules: rules).encoded().write(to: file)
+        live.apply(ConfigFile.read(from: file))
+        browser.update(live)
+    }
+
+    try reload([source, target])
+    browser.edit { $0.action = .shell("echo edited") }
+    #expect(browser.conflictingRule == nil)
+    browser.edit { $0.trigger = target.trigger }
+    #expect(browser.conflictingRule.map(RuleDraft.init)?.automationTitle == "Shell command")
+    target.action = .keys(try .parse("cmd+k"))
+    target.name = "Focus mode"
+    try reload([target, source])
+    let conflict = try #require(browser.conflictingRule)
+    #expect(RuleDraft(conflict).automationTitle == "Focus mode")
+    #expect(conflict == target)
+    browser.navigate(.saved(conflict.trigger))
+    try Config(rules: [source]).encoded().write(to: file)
+    #expect(!browser.resolveNavigation(.discard))
+    #expect(browser.conflictingRule == nil)
+    #expect(browser.selectedRule?.action == .shell("echo edited"))
+
+    try reload([source, target])
+    browser.navigate(.saved(target.trigger))
+    #expect(browser.resolveNavigation(.discard))
+    #expect(browser.selectedRule == target)
+    #expect(browser.conflictingRule == nil)
 }
