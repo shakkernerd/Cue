@@ -446,3 +446,33 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.useTerminalExample()
     #expect(!browser.isDirty)
 }
+
+@MainActor
+@Test func sidebarKeepsDraftIdentitySeparateFromSavedTriggers() throws {
+    let browser = RuleBrowser()
+    let first = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"))
+    let second = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .keys(try .parse("shift+command+5")))
+    var live = ConfigState()
+    live.apply(.success(Config(rules: [first, second])))
+    browser.update(live)
+    #expect(RuleDraft(first).automationTitle == "Shell command")
+    #expect(RuleDraft(second).automationTitle == "Send ⇧⌘5")
+
+    browser.sidebarSelection = .saved(second.trigger)
+    browser.sidebarSelection = nil
+    browser.sidebarSelection = .saved(Trigger(edge: .bottom, modifiers: []))
+    #expect(browser.selectedRule == second)
+    browser.newRule()
+    browser.sidebarSelection = .saved(first.trigger)
+    #expect(browser.sidebarSelection == .draft)
+    #expect(browser.selectedDraft?.automationTitle == "Choose shortcut")
+    #expect(browser.candidate == nil)
+    browser.discard()
+    #expect(browser.selectedRule == second)
+
+    browser.edit { $0.trigger = first.trigger }
+    browser.sidebarSelection = .saved(first.trigger)
+    #expect(browser.sidebarSelection == .saved(second.trigger))
+    #expect(browser.listedRules == [first, second])
+    #expect(browser.candidate?.rules == [first, Rule(trigger: first.trigger, action: second.action)])
+}

@@ -22,7 +22,7 @@ open /Applications/Cue.app
 
 Cue appears in the menu bar (no Dock icon). When Cue creates its config file, it opens the editor. Choose **Use example** for a Control + right edge draft that opens Terminal with `open -a Terminal`, or **Start from scratch** for a blank action. **Try gesture** previews the example without opening Terminal. **Cancel** leaves the file empty so you can try again.
 
-If the file already exists, Cue starts in the menu bar, even with no rules. Choose **Edit Rules…** to return to the editor.
+If the file already exists, Cue starts in the menu bar, even with no rules. Choose **Manage Automations…** to return to the editor.
 
 The script signs with the first Apple Development certificate in your keychain. Set `CUE_SIGN_IDENTITY` to a different codesign identity (name or SHA-1 hash), or to `-` for ad-hoc signing. Without a certificate it signs ad-hoc and prints a warning. macOS ties the Accessibility permission to the signature, so an ad-hoc build loses it on every rebuild.
 
@@ -68,15 +68,17 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 ## Configure
 
-Choose **Edit Rules…** in the Cue menu and select a rule. Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save rule** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard changes** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
+Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows the shortcut or **Shell command** above its trigger. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations. Save or discard edits before switching.
 
-### Creating a rule
+Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
-Choose **New rule** to start with an unused edge and modifier combination. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save rule**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save rule** appends the draft after the existing rules and selects it.
+### Creating an automation
+
+Choose **New automation** to start with an unused edge and modifier combination. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save** appends the draft after the existing rules and selects it.
 
 ### Choosing an action
 
-For a **Keystroke** action, click **Press to record** or the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save rule**, to apply your changes.
+For a **Keystroke** action, click **Press to record** or the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save**, to apply your changes.
 
 Under **Action**, choose **Shell command** and enter the command exactly as you would in your shell, including quotes, pipes and redirection. A blank command cannot be saved. Switch back to **Keystroke** to use a shortcut. Only the selected action is saved. Editing and saving a command never runs it. Cue runs the saved command when you trigger the rule.
 
@@ -84,9 +86,9 @@ Under **Action**, choose **Shell command** and enter the command exactly as you 
 
 ### External edits and JSON preview
 
-**Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest rules** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
+**Open Config** opens the JSON for external editing. If it changes while a draft is open, **Apply draft to latest automations** keeps the external changes and reapplies your edit before you save. If the original trigger was removed, discard the draft and select the rule again. A missing or invalid file leaves the last working rules active and the draft available.
 
-Choose **JSON** to inspect the complete configuration that **Save rule** would write, including unsaved changes and the other rules in order. The JSON is read-only. Choose **Editor** to return to the same rule and draft. Switching to JSON stops a gesture preview. **Try gesture** returns to the editor to show the simulation.
+Choose **JSON** to inspect the complete configuration that **Save** would write, including unsaved changes and the other rules in order. The JSON is read-only. Choose **Editor** to return to the same rule and draft. Switching to JSON stops a gesture preview. **Try gesture** returns to the editor to show the simulation.
 
 ### Configuration file
 
@@ -167,7 +169,7 @@ Cue runs the command with your login shell, the shell set for your user account 
 
 ## Troubleshooting
 
-- **Nothing happens.** Check [Accessibility](#allow-accessibility) and the rule count in the menu. Check the [edge and modifiers](#how-a-trigger-fires), especially on a second display. **Try gesture** only simulates the rule.
+- **Nothing happens.** Check [Accessibility](#allow-accessibility) and the automation count in the menu. Check the [edge and modifiers](#how-a-trigger-fires), especially on a second display. **Try gesture** only simulates the rule.
 - **A shortcut does something unexpected.** Check the active app, your macOS shortcut settings and the [keyboard layout](#keys).
 - **A command works in Terminal only.** Use an absolute path to the executable and redirect output to a file. Check which [shell startup files](#shell-commands) set your PATH.
 

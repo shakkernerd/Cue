@@ -2,11 +2,11 @@
 
 Cue is a macOS menu bar app that turns screen edges into shortcuts. Push your pointer against any outer edge to send a keystroke, run a shell command or launch a script.
 
-The rule below opens Terminal when you hold **Control** and push against the **right edge**.
+The automation below opens Terminal when you hold **Control** and push against the **right edge**.
 
 ![Cue Rules showing Control and the right edge mapped to the shell command open -a Terminal](docs/terminal.png)
 
-**More rules you can set up**
+**More automations you can set up**
 
 - **Control + left** → Open the screenshot toolbar with ⇧⌘5.
 - **Option + top** → With Safari active, focus the address bar with ⌘L.
@@ -24,9 +24,9 @@ open /Applications/Cue.app
 
 ## Open Terminal from the right edge
 
-1. On first launch, choose **Use example**. To return, choose **Edit Rules…** in the Cue menu.
+1. On first launch, choose **Use example**. To return, choose **Manage Automations…** in the Cue menu.
 2. Check that the draft shows **Right**, **Control** and `open -a Terminal`.
-3. Choose **Try gesture** to preview without running the command, then **Save rule**.
+3. Choose **Try gesture** to preview without running the command, then **Save**.
 4. If prompted in the editor, choose **Open System Settings…** and turn on **Cue** under **Privacy & Security → Accessibility**.
 
 Pause at the edge for 150 ms with only Control held. Move away before pushing again.
@@ -37,4 +37,4 @@ I share one monitor between two Macs and wanted the input to switch as I moved m
 
 ---
 
-[Setup and signing](docs/guide.md#build-and-install) · [Rules and JSON](docs/guide.md#configure) · [Troubleshooting](docs/guide.md#troubleshooting) · [MIT license](LICENSE)
+[Setup and signing](docs/guide.md#build-and-install) · [Automations and JSON](docs/guide.md#configure) · [Troubleshooting](docs/guide.md#troubleshooting) · [MIT license](LICENSE)
