@@ -412,3 +412,37 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.update(ConfigState())
     #expect(!browser.showsAccessNotice)
 }
+
+@MainActor
+@Test func welcomeExampleIsAnOptionalDraftUntilTheFirstSave() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appending(path: "config.json")
+    var state = ConfigState()
+    state.apply(ConfigFile.load(from: file))
+    let browser = RuleBrowser(url: file, emptyState: .welcome)
+    browser.update(state)
+    browser.useTerminalExample()
+    let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"))
+    #expect(browser.selectedRule == example)
+    #expect(browser.isCreating && !browser.showsAccessNotice)
+    #expect(try ConfigFile.read(from: file).get().rules.isEmpty)
+    browser.discard()
+    #expect(browser.emptyState == .welcome)
+    browser.newRule()
+    browser.useTerminalExample() // An old button action must not overwrite the new draft.
+    #expect(browser.selectedDraft != nil && browser.selectedRule == nil)
+    browser.discard()
+    browser.useTerminalExample()
+    browser.save()
+    #expect(try ConfigFile.read(from: file).get().rules == [example])
+    #expect(browser.showsAccessNotice)
+    browser.useTerminalExample()
+    #expect(!browser.isDirty)
+    browser.update(state) // Last automation removed.
+    #expect(browser.emptyState == .empty)
+    state.apply(.failure(ConfigError("invalid")))
+    browser.update(state)
+    browser.useTerminalExample()
+    #expect(!browser.isDirty)
+}

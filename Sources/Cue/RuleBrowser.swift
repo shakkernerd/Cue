@@ -48,8 +48,16 @@ final class RuleBrowser {
         }
     }
 
-    init(url: URL = ConfigFile.defaultURL) {
+    enum EmptyState: String {
+        case welcome = "Create your first automation"
+        case empty = "No automations"
+    }
+
+    private(set) var emptyState: EmptyState
+
+    init(url: URL = ConfigFile.defaultURL, emptyState: EmptyState = .empty) {
         self.url = url
+        self.emptyState = emptyState
     }
 
     var accessibilityAllowed = false
@@ -81,6 +89,7 @@ final class RuleBrowser {
     func update(_ config: ConfigState) {
         let previousAction = selectedDraft?.action
         self.config = config
+        if !config.rules.isEmpty || config.error != nil { emptyState = .empty }
         if !isDirty && originalRule == nil {
             selection = config.rules.first?.trigger
         }
@@ -115,6 +124,15 @@ final class RuleBrowser {
         isCreating = true
         draft = RuleDraft(trigger: trigger)
         saveError = nil
+    }
+
+    func useTerminalExample() {
+        guard !isDirty, config.rules.isEmpty, config.error == nil else { return }
+        newRule()
+        edit {
+            $0.trigger = Trigger(edge: .right, modifiers: .control)
+            $0.action = .shell("open -a Terminal")
+        }
     }
 
     func edit(_ change: (inout RuleDraft) -> Void) {

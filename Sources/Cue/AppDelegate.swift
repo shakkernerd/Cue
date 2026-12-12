@@ -42,11 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Watch first, so a save during the launch read is not missed; a change the read already saw is a no-op.
         configWatcher.start()
-        loadConfig()
+        let launch = ConfigFile.loadForLaunch(from: configURL)
+        apply(launch.result, force: true)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
         setUpStatusItem()
+        if launch.created && config.error == nil && config.rules.isEmpty {
+            showEditor(emptyState: .welcome)
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -59,11 +63,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: Config
-
-    /// At launch: creates the config when it is missing, then reads it.
-    private func loadConfig() {
-        apply(ConfigFile.load(from: configURL), force: true)
-    }
 
     /// After the file changed, or from the menu (`force`). A missing or invalid file keeps the rules in force.
     private func reloadConfig(force: Bool) {
@@ -94,7 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func editRules() {
-        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL) { [weak self] in
+        showEditor(emptyState: .empty)
+    }
+
+    private func showEditor(emptyState: RuleBrowser.EmptyState) {
+        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL, emptyState: emptyState) { [weak self] in
             self?.allowAccessibility()
         }
         ruleEditor = editor
