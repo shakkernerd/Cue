@@ -30,35 +30,47 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
 }
 
 private struct RuleEditorView: View {
-    let browser: RuleBrowser
+    @Bindable var browser: RuleBrowser
     let simulation: GestureSimulation
     let allowAccessibility: () -> Void
-    @State private var showsJSON = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
         Group {
             if browser.emptyState == .welcome && browser.selectedDraft == nil {
                 AutomationWelcome(browser: browser)
-                    .onAppear { showsJSON = false }
+                    .onAppear { browser.showsJSON = false }
             } else {
                 editor
             }
         }
         .frame(minWidth: 740, minHeight: 390)
+        .alert("Keep your changes?", isPresented: Binding(
+            get: { browser.pendingNavigation != nil },
+            set: { _ in } // Each button resolves and clears the pending request.
+        )) {
+            Button("Save") { resolve(.save) }
+            Button("Discard", role: .destructive) { resolve(.discard) }
+            Button("Keep Editing", role: .cancel) { resolve(.keepEditing) }
+        } message: {
+            Text(browser.pendingNavigation == .quit
+                 ? "Save this draft before quitting Cue, or discard your edits."
+                 : "Save this draft before switching, or discard your edits.")
+        }
+        .onChange(of: browser.pendingNavigation) { simulation.stop() }
         .onChange(of: browser.selectedDraft) { simulation.stop() }
         .onChange(of: browser.isDirty) { simulation.stop() }
     }
 
     private var editor: some View {
         HStack(spacing: 0) {
-            AutomationSidebar(browser: browser) { showsJSON = false }
+            AutomationSidebar(browser: browser)
             Divider()
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     heading
                     Spacer()
-                    Picker("View", selection: $showsJSON) {
+                    Picker("View", selection: $browser.showsJSON) {
                         Text("Editor").tag(false)
                         Text("JSON").tag(true)
                     }
@@ -85,7 +97,7 @@ private struct RuleEditorView: View {
                         .padding(6)
                     }
                 }
-                if showsJSON {
+                if browser.showsJSON {
                     CandidateJSONView(candidate: browser.candidate)
                 } else if let rule = browser.selectedDraft {
                     ScrollViewReader { scroll in
@@ -114,19 +126,19 @@ private struct RuleEditorView: View {
             }
             .padding(16)
         }
-        .onChange(of: showsJSON) {
-            if showsJSON {
+        .onChange(of: browser.showsJSON) {
+            if browser.showsJSON {
                 browser.isRenaming = false
                 simulation.stop()
             }
         }
         .onChange(of: browser.isRenaming) {
-            if browser.isRenaming { showsJSON = false }
+            if browser.isRenaming { browser.showsJSON = false }
         }
     }
 
     @ViewBuilder private var heading: some View {
-        if !showsJSON, browser.isCreating || browser.isRenaming {
+        if !browser.showsJSON, browser.isCreating || browser.isRenaming {
             TextField("Optional name", text: Binding(
                 get: { browser.selectedDraft?.name ?? "" },
                 set: { browser.setName($0) }
@@ -142,7 +154,7 @@ private struct RuleEditorView: View {
                 .font(.title2.bold())
                 .lineLimit(1)
                 .help(title)
-            if !showsJSON, let rule = browser.originalRule {
+            if !browser.showsJSON, let rule = browser.originalRule {
                 Menu {
                     AutomationMenu(browser: browser, rule: rule)
                 } label: {
@@ -157,8 +169,14 @@ private struct RuleEditorView: View {
         }
     }
 
+    private func resolve(_ decision: RuleBrowser.DraftDecision) {
+        let quitting = browser.pendingNavigation == .quit
+        let proceed = browser.resolveNavigation(decision)
+        if quitting { NSApp.reply(toApplicationShouldTerminate: proceed) }
+    }
+
     private var title: String {
-        if showsJSON { return "Configuration" }
+        if browser.showsJSON { return "Configuration" }
         return browser.selectedDraft?.automationTitle ?? "Editor"
     }
 
@@ -176,7 +194,7 @@ private struct RuleEditorView: View {
                 if simulation.phase.isRunning {
                     simulation.stop(showCancellation: true)
                 } else if let rule = browser.selectedRule {
-                    showsJSON = false
+                    browser.showsJSON = false
                     simulation.start(rule)
                 }
             }

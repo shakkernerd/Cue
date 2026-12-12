@@ -54,6 +54,15 @@ final class RuleBrowser {
     var isRenaming = false
     private(set) var saveError: String?
     private var alternateAction: Action?
+
+    enum Destination: Equatable {
+        case saved(Trigger, rename: Bool = false), new, quit
+    }
+
+    enum DraftDecision { case save, discard, keepEditing }
+
+    var showsJSON = false
+    private(set) var pendingNavigation: Destination?
     var selection: Trigger? {
         didSet {
             if oldValue != selection {
@@ -83,9 +92,7 @@ final class RuleBrowser {
     var sidebarSelection: AutomationSelection? {
         get { isCreating ? .draft : selection.map(AutomationSelection.saved) }
         set {
-            guard !isDirty, case .saved(let trigger) = newValue,
-                  listedRules.contains(where: { $0.trigger == trigger }) else { return }
-            selection = trigger
+            if case .saved(let trigger) = newValue { navigate(.saved(trigger)) }
         }
     }
 
@@ -143,17 +150,78 @@ final class RuleBrowser {
     }
 
     func rename(_ trigger: Trigger) {
-        sidebarSelection = .saved(trigger)
-        guard sidebarSelection == .saved(trigger) else { return }
-        isRenaming = true
+        if sidebarSelection == .saved(trigger) {
+            isRenaming = true
+        } else {
+            navigate(.saved(trigger, rename: true))
+        }
     }
 
     func setName(_ text: String) {
         edit { $0.name = text.isEmpty ? nil : text }
     }
 
-    func newRule() {
-        guard !isDirty, config.error == nil, let trigger = availableTrigger else { return }
+    // Menu commands should show the existing window, then use the same request as the sidebar.
+    func navigate(_ destination: Destination) {
+        guard pendingNavigation == nil else { return }
+        switch destination {
+        case .saved(let trigger, _):
+            guard sidebarSelection != .saved(trigger),
+                  listedRules.contains(where: { $0.trigger == trigger }) else { return }
+        case .new:
+            guard config.error == nil, availableTrigger != nil else { return }
+        case .quit:
+            break
+        }
+        if isDirty {
+            pendingNavigation = destination
+        } else {
+            follow(destination)
+        }
+    }
+
+    // Only a successful decision may continue a deferred application termination.
+    func resolveNavigation(_ decision: DraftDecision) -> Bool {
+        guard let destination = pendingNavigation else { return false }
+        pendingNavigation = nil
+        switch decision {
+        case .keepEditing:
+            return false
+        case .save:
+            save()
+            guard !isDirty else { return false }
+        case .discard:
+            if destination != .quit {
+                // A watcher notification may still be queued while the alert is up.
+                config.apply(ConfigFile.read(from: url))
+                guard config.error == nil else { return false }
+                if destination == .new && availableTrigger == nil { return false }
+                if case .saved(let trigger, _) = destination,
+                   !config.rules.contains(where: { $0.trigger == trigger }) { return false }
+            }
+            discard()
+        }
+        follow(destination)
+        return true
+    }
+
+    private func follow(_ destination: Destination) {
+        switch destination {
+        case .saved(let trigger, let rename):
+            selection = trigger
+            isRenaming = rename
+        case .new:
+            // Saving a creation can use the last available trigger.
+            guard let trigger = availableTrigger else { return }
+            startDraft(trigger)
+        case .quit: return
+        }
+        showsJSON = false
+    }
+
+    func newRule() { navigate(.new) }
+
+    private func startDraft(_ trigger: Trigger) {
         original = Config(rules: config.rules)
         alternateAction = nil
         isCreating = true
@@ -210,6 +278,7 @@ final class RuleBrowser {
     }
 
     private func resetDraft() {
+        pendingNavigation = nil
         isCreating = false
         alternateAction = nil
         draft = nil
