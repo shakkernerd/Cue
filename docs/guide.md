@@ -33,9 +33,9 @@ swift test
 
 ## Allow Accessibility
 
-Accessibility lets Cue watch the pointer and post keystrokes. On first launch macOS asks for it. Choose **Open System Settings** and turn on **Cue** under **Privacy & Security → Accessibility**. Cue never changes this setting itself.
+You can edit, use **Try gesture** and save without granting access. Cue needs Accessibility to detect real gestures and post keystrokes. After saving your first rule, choose **Open System Settings…** in the editor and turn on **Cue** under **Privacy & Security → Accessibility**.
 
-Until the permission is on, the menu shows **Accessibility: not allowed, Cue is inactive** with an **Allow in System Settings…** item, and the menu-bar icon is crossed out. Cue starts watching within a second of the permission being turned on.
+If you skip this step or already have rules, use **Allow in System Settings…** in the Cue menu or reopen the editor. Only these buttons request permission. Cue checks again every second while waiting to activate saved rules and starts watching once allowed. If the menu says watching failed to start, access is already on and Cue will retry automatically.
 
 ## Launch at login
 

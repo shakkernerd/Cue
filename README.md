@@ -22,13 +22,12 @@ cp -R build/Cue.app /Applications/
 open /Applications/Cue.app
 ```
 
-Allow Cue in **System Settings → Privacy & Security → Accessibility**.
-
 ## Open Terminal from the right edge
 
 1. Click Cue in the menu bar. Choose **Edit Rules…**, then **New rule**.
 2. Keep **Right** and **Control** selected. Set **Perform** to **Run shell command** and enter `open -a Terminal`.
 3. Choose **Try gesture** to preview without running the command, then **Save rule**.
+4. If prompted in the editor, choose **Open System Settings…** and turn on **Cue** under **Privacy & Security → Accessibility**.
 
 Pause at the edge for 150 ms with only Control held. Move away before pushing again.
 

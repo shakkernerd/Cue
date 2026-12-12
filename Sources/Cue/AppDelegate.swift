@@ -47,13 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
         setUpStatusItem()
-        if !AXIsProcessTrusted() {
-            requestAccessibility(openSettings: false)
-        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
         checkAccessibility()
-        if !tap.isRunning {
-            waitForAccessibility()
-        }
     }
 
     @objc private func screensChanged() {
@@ -93,11 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if config.rules != before.rules {
             watcher.setRules(config.rules)
         }
+        checkAccessibility()
     }
 
     @objc private func editRules() {
-        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL)
+        let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL) { [weak self] in
+            self?.allowAccessibility()
+        }
         ruleEditor = editor
+        checkAccessibility()
         NSApp.activate(ignoringOtherApps: true)
         editor.showWindow(nil)
         editor.window?.makeKeyAndOrderFront(nil)
@@ -118,29 +119,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Accessibility and watching
 
-    /// Shows the macOS prompt that leads to System Settings; Cue never changes the setting itself.
-    private func requestAccessibility(openSettings: Bool) {
+    /// Only a deliberate editor or menu action may ask macOS or open Settings.
+    @objc private func allowAccessibility() {
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(options), openSettings,
+        if !AXIsProcessTrustedWithOptions(options),
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         {
             NSWorkspace.shared.open(url)
         }
+        checkAccessibility()
     }
 
-    private func waitForAccessibility() {
-        guard trustPoll == nil else { return }
-        trustPoll = Timer.scheduledTimer(
-            timeInterval: 1, target: self, selector: #selector(checkAccessibility), userInfo: nil, repeats: true)
-    }
-
-    /// Starts watching once the permission is on; the poll keeps calling this until the event tap runs.
     @objc private func checkAccessibility() {
-        guard AXIsProcessTrusted() else { return }
-        startWatching()
-        if tap.isRunning {
+        updateAccessibility(trusted: AXIsProcessTrusted())
+    }
+
+    private func updateAccessibility(trusted: Bool) {
+        ruleEditor?.browser.accessibilityAllowed = trusted
+        if trusted {
+            if !tap.isRunning { startWatching() }
+        } else if tap.isRunning {
+            stopWatching()
+            // A pending dwell must not dispatch after access was lost.
+            watcher.setRules(config.rules)
+        }
+
+        // Retry a failed tap, or wait for access while there is something to activate.
+        if tap.isRunning || (!trusted && config.rules.isEmpty) {
             trustPoll?.invalidate()
             trustPoll = nil
+        } else if trustPoll == nil {
+            trustPoll = Timer.scheduledTimer(
+                timeInterval: 1, target: self, selector: #selector(checkAccessibility), userInfo: nil, repeats: true)
         }
     }
 
@@ -236,10 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let trusted = AXIsProcessTrusted()
-        if !trusted, tap.isRunning {
-            stopWatching()
-            waitForAccessibility()
-        }
+        updateAccessibility(trusted: trusted)
         menu.removeAllItems()
 
         if trusted {
@@ -286,11 +293,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(Self.action("Quit Cue", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
-    }
-
-    @objc private func allowAccessibility() {
-        requestAccessibility(openSettings: true)
-        waitForAccessibility()
     }
 
     /// Registers or removes Cue as a login item, whichever the real status calls for; the menu reads the

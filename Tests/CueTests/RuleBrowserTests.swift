@@ -346,3 +346,29 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.selectActionKind(.shell)
     #expect(browser.hasBlankCommand)
 }
+
+@MainActor
+@Test func accessNoticeFollowsSavedRulesAndPermissionWithoutBlockingEdits() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    try ConfigFile.createIfMissing(at: file)
+    let browser = RuleBrowser(url: file)
+    #expect(!browser.showsAccessNotice)
+    browser.newRule()
+    browser.edit { $0.action = .shell("open -a Terminal") }
+    #expect(!browser.showsAccessNotice)
+    browser.save()
+    #expect(browser.showsAccessNotice)
+
+    browser.edit { $0.trigger.edge = .left }
+    #expect(!browser.showsAccessNotice)
+    browser.save()
+    #expect(try ConfigFile.read(from: file).get().rules.first?.trigger.edge == .left)
+    #expect(browser.showsAccessNotice)
+    browser.accessibilityAllowed = true
+    #expect(!browser.showsAccessNotice)
+    browser.accessibilityAllowed = false
+    #expect(browser.showsAccessNotice)
+    browser.update(ConfigState())
+    #expect(!browser.showsAccessNotice)
+}
