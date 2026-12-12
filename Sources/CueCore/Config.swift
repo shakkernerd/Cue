@@ -32,11 +32,13 @@ public struct Rule: Hashable, Sendable {
     public var trigger: Trigger
     public var action: Action
     public var name: String?
+    public var enabled: Bool
 
-    public init(trigger: Trigger, action: Action, name: String? = nil) {
+    public init(trigger: Trigger, action: Action, name: String? = nil, enabled: Bool = true) {
         self.trigger = trigger
         self.action = action
         self.name = name
+        self.enabled = enabled
     }
 
     // Coordinated saves and draft replay must notice even canonically equivalent edits.
@@ -49,7 +51,8 @@ public struct Rule: Hashable, Sendable {
     }
 
     public static func == (lhs: Rule, rhs: Rule) -> Bool {
-        lhs.trigger == rhs.trigger && lhs.action == rhs.action && sameName(lhs.name, rhs.name)
+        lhs.trigger == rhs.trigger && lhs.action == rhs.action && lhs.enabled == rhs.enabled
+            && sameName(lhs.name, rhs.name)
     }
 }
 
@@ -76,6 +79,7 @@ public struct Config: Equatable, Sendable {
                 "action": action
             ]
             object["name"] = rule.name
+            if !rule.enabled { object["enabled"] = false }
             return object
         }
         var data = try JSONSerialization.data(withJSONObject: ["rules": objects],
@@ -113,14 +117,24 @@ public struct Config: Equatable, Sendable {
     }
 
     private static func parseRule(_ json: Any, at path: String) throws(ConfigError) -> Rule {
-        let rule = try object(json, at: path, keys: ["trigger", "action", "name"], required: ["trigger", "action"])
+        let rule = try object(json, at: path, keys: ["trigger", "action", "name", "enabled"],
+                              required: ["trigger", "action"])
         if let name = rule["name"], !(name is String) {
             throw ConfigError("\(path).name: expected a string")
+        }
+        var enabled = true
+        if let value = rule["enabled"] {
+            // NSNumber also bridges 0 and 1 to Bool. Require a JSON Boolean.
+            guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                throw ConfigError("\(path).enabled: expected true or false")
+            }
+            enabled = number.boolValue
         }
         return Rule(
             trigger: try parseTrigger(rule["trigger"]!, at: "\(path).trigger"),
             action: try parseAction(rule["action"]!, at: "\(path).action"),
-            name: rule["name"] as? String
+            name: rule["name"] as? String,
+            enabled: enabled
         )
     }
 

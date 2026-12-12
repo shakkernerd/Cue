@@ -11,9 +11,11 @@ struct RuleDraft: Equatable {
     var trigger: Trigger
     var action: Action?
     var name: String?
+    var enabled = true
 
     static func == (lhs: RuleDraft, rhs: RuleDraft) -> Bool {
-        lhs.trigger == rhs.trigger && lhs.action == rhs.action && Rule.sameName(lhs.name, rhs.name)
+        lhs.trigger == rhs.trigger && lhs.action == rhs.action && lhs.enabled == rhs.enabled
+            && Rule.sameName(lhs.name, rhs.name)
     }
 
     init(trigger: Trigger, action: Action? = nil) {
@@ -24,6 +26,7 @@ struct RuleDraft: Equatable {
     init(_ rule: Rule) {
         self.init(trigger: rule.trigger, action: rule.action)
         name = rule.name
+        enabled = rule.enabled
     }
 
     var kind: RuleActionKind {
@@ -34,7 +37,7 @@ struct RuleDraft: Equatable {
     var rule: Rule? {
         guard let action else { return nil }
         if case .shell(let command) = action, command.allSatisfy(\.isWhitespace) { return nil }
-        return Rule(trigger: trigger, action: action, name: name)
+        return Rule(trigger: trigger, action: action, name: name, enabled: enabled)
     }
 }
 
@@ -47,6 +50,7 @@ enum AutomationSelection: Hashable {
 @MainActor @Observable
 final class RuleBrowser {
     private let url: URL
+    var onWriteResult: ((Result<Config, ConfigError>) -> Void)?
     private(set) var config = ConfigState()
     private var original: Config?
     private var draft: RuleDraft?
@@ -85,7 +89,7 @@ final class RuleBrowser {
     }
 
     var accessibilityAllowed = false
-    var showsAccessNotice: Bool { !accessibilityAllowed && !isDirty && !config.rules.isEmpty }
+    var showsAccessNotice: Bool { !accessibilityAllowed && !isDirty && config.rules.contains(where: \.enabled) }
 
     var listedRules: [Rule] { original?.rules ?? config.rules }
     // A new draft may have the same trigger as a saved row. Keep the saved selection for Cancel.
@@ -329,24 +333,53 @@ final class RuleBrowser {
         edit { $0 = rule }
     }
 
+    var canToggle: Bool { config.error == nil && !hasExternalChanges }
+
+    func setEnabled(_ enabled: Bool, for trigger: Trigger) {
+        guard canToggle, let index = config.rules.firstIndex(where: { $0.trigger == trigger }),
+              config.rules[index].enabled != enabled else { return }
+
+        // Only the saved snapshot goes to disk. Advance the draft's baseline with the same change.
+        let saved = Config(rules: config.rules)
+        var changed = saved
+        changed.rules[index].enabled = enabled
+        guard persist(changed, replacing: saved) else { return }
+        if isDirty {
+            original = changed
+            if !isCreating && selection == trigger { draft?.enabled = enabled }
+        }
+    }
+
     func save() {
         guard let original, let draft else { return }
         guard let candidate else {
             saveError = draft.kind == .keys ? "Record a shortcut before saving." : "The command can’t be blank."
             return
         }
+        guard persist(candidate, replacing: original) else { return }
+        selection = draft.trigger
+        discard()
+    }
+
+    private func persist(_ candidate: Config, replacing original: Config) -> Bool {
+        saveError = nil
         do {
             try ConfigFile.save(candidate, replacing: original, at: url)
             config.apply(.success(candidate))
-            selection = draft.trigger
-            discard()
+            onWriteResult?(.success(candidate))
+            return true
         } catch {
-            config.apply(ConfigFile.read(from: url))
-            // The live conflict and read-error labels already track recovery on later reloads.
-            saveError = nil
-            if !(error is ConfigFile.SaveConflict), config.error == nil {
+            let latest = ConfigFile.read(from: url)
+            var state = config
+            state.apply(latest)
+            update(state)
+            onWriteResult?(latest)
+            if error is ConfigFile.SaveConflict {
+                if !isDirty { saveError = "The config changed on disk. Check the automation and try again." }
+            } else if config.error == nil {
                 saveError = (error as? ConfigError)?.description ?? error.localizedDescription
             }
+            return false
         }
     }
 }
