@@ -3,8 +3,14 @@ import SwiftUI
 
 extension RuleDraft {
     // The command, including its executable, belongs only in the editor and JSON.
+    var displayName: String? {
+        guard let name, !name.allSatisfy(\.isWhitespace) else { return nil }
+        return name
+    }
+
     var automationTitle: String {
-        switch action {
+        if let displayName { return displayName }
+        return switch action {
         case .keys(let keys): "Send \(keys.modifiers.symbols)\(keys.keyName.uppercased())"
         case .shell: "Shell command"
         case nil: "Choose shortcut"
@@ -29,7 +35,7 @@ private struct AutomationRow: View {
         let modifiers = trigger.modifiers
         let names = modifiers.description.replacingOccurrences(of: "+", with: " + ").capitalized
         let gesture = modifiers.isEmpty ? edge : "\(names) + \(edge)"
-        let title = isDraft ? "New automation" : rule.automationTitle
+        let title = isDraft ? rule.displayName ?? "New automation" : rule.automationTitle
         HStack(spacing: 9) {
             Image(systemName: rule.kind == .keys ? "keyboard" : "terminal")
                 .frame(width: 20)
@@ -57,6 +63,15 @@ private struct AutomationRow: View {
     }
 }
 
+struct AutomationMenu: View {
+    let browser: RuleBrowser
+    let rule: Rule
+
+    var body: some View {
+        Button("Rename", systemImage: "pencil") { browser.rename(rule.trigger) }
+    }
+}
+
 struct AutomationSidebar: View {
     let browser: RuleBrowser
     let onNavigate: () -> Void
@@ -79,6 +94,7 @@ struct AutomationSidebar: View {
                     ForEach(browser.listedRules, id: \.trigger) { rule in
                         AutomationRow(rule: RuleDraft(rule), isDraft: false)
                             .tag(AutomationSelection.saved(rule.trigger))
+                            .contextMenu { AutomationMenu(browser: browser, rule: rule) }
                     }
                     if browser.isCreating, let draft = browser.selectedDraft {
                         AutomationRow(rule: draft, isDraft: true)

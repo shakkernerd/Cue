@@ -94,6 +94,21 @@ import Testing
         #expect(config.rules[0].action == .shell("date >> ~/cue.log"))
     }
 
+    @Test func namesAreOptionalAndRoundTripWithoutNormalizing() throws {
+        let config = try parse(#"""
+            {"rules": [
+              {"trigger":{"edge":"left","modifiers":[]},"action":{"keys":"a"}},
+              {"name":"  Cafe\u0301  ","trigger":{"edge":"right","modifiers":[]},"action":{"shell":"true"}}
+            ]}
+            """#)
+        let bytes = try config.encoded()
+        let decoded = try Config.parse(bytes)
+        #expect(decoded == config)
+        #expect(decoded.rules[0].name == nil)
+        #expect(decoded.rules[1].name?.utf8.elementsEqual("  Cafe\u{301}  ".utf8) == true)
+        #expect(String(decoding: bytes, as: UTF8.self).components(separatedBy: "\"name\"").count == 2)
+    }
+
     @Test func emptyRulesAreValid() throws {
         #expect(try parse(ConfigFile.initialContents).rules.isEmpty)
         #expect(try parse(#"{"rules": []}"#).rules.isEmpty)
@@ -116,6 +131,8 @@ import Testing
         (#"{}"#, "config: missing \"rules\""),
         (#"{"rules": {}}"#, "rules: expected an array"),
         (#"{"rules": [], "dwell": 200}"#, "config: unknown key \"dwell\""),
+        (#"{"rules":[{"name":null,"trigger":{"edge":"left","modifiers":[]},"action":{"keys":"a"}}]}"#,
+         "rules[0].name: expected a string"),
         (#"{"rules": [1]}"#, "rules[0]: expected an object"),
         (#"{"rules": [{"trigger": {"edge": "left", "modifiers": []}}]}"#, "rules[0]: missing \"action\""),
         (#"{"rules": [{"trigger": {"edge": "middle", "modifiers": []}, "action": {"keys": "a"}}]}"#,

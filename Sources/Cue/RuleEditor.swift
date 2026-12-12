@@ -34,6 +34,7 @@ private struct RuleEditorView: View {
     let simulation: GestureSimulation
     let allowAccessibility: () -> Void
     @State private var showsJSON = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         Group {
@@ -55,10 +56,7 @@ private struct RuleEditorView: View {
             Divider()
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(title)
-                        .font(.title2.bold())
-                        .lineLimit(1)
-                        .help(title)
+                    heading
                     Spacer()
                     Picker("View", selection: $showsJSON) {
                         Text("Editor").tag(false)
@@ -117,13 +115,50 @@ private struct RuleEditorView: View {
             .padding(16)
         }
         .onChange(of: showsJSON) {
-            if showsJSON { simulation.stop() }
+            if showsJSON {
+                browser.isRenaming = false
+                simulation.stop()
+            }
+        }
+        .onChange(of: browser.isRenaming) {
+            if browser.isRenaming { showsJSON = false }
+        }
+    }
+
+    @ViewBuilder private var heading: some View {
+        if !showsJSON, browser.isCreating || browser.isRenaming {
+            TextField("Optional name", text: Binding(
+                get: { browser.selectedDraft?.name ?? "" },
+                set: { browser.setName($0) }
+            ), prompt: Text("Name (optional)"))
+            .accessibilityLabel("Optional name")
+            .textFieldStyle(.roundedBorder)
+            .focused($nameFocused)
+            .id(browser.sidebarSelection)
+            .onAppear { nameFocused = true }
+            .onSubmit { browser.isRenaming = false }
+        } else {
+            Text(title)
+                .font(.title2.bold())
+                .lineLimit(1)
+                .help(title)
+            if !showsJSON, let rule = browser.originalRule {
+                Menu {
+                    AutomationMenu(browser: browser, rule: rule)
+                } label: {
+                    Label("Automation options", systemImage: "ellipsis.circle")
+                }
+                .labelStyle(.iconOnly)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Automation options")
+            }
         }
     }
 
     private var title: String {
         if showsJSON { return "Configuration" }
-        if browser.isCreating { return "New automation" }
         return browser.selectedDraft?.automationTitle ?? "Editor"
     }
 

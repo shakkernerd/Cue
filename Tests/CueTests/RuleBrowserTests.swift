@@ -423,7 +423,8 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     let browser = RuleBrowser(url: file, emptyState: .welcome)
     browser.update(state)
     browser.useTerminalExample()
-    let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"))
+    let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"),
+                       name: "Open Terminal")
     #expect(browser.selectedRule == example)
     #expect(browser.isCreating && !browser.showsAccessNotice)
     #expect(try ConfigFile.read(from: file).get().rules.isEmpty)
@@ -475,4 +476,93 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.sidebarSelection == .saved(second.trigger))
     #expect(browser.listedRules == [first, second])
     #expect(browser.candidate?.rules == [first, Rule(trigger: first.trigger, action: second.action)])
+}
+
+@MainActor
+@Test func namesFollowTriggersThroughCreationRenameAndClear() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let name = String(repeating: "Focus ", count: 40)
+    let first = Rule(trigger: Trigger(edge: .top, modifiers: []), action: .shell("echo private"), name: name)
+    try Config(rules: [first]).encoded().write(to: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+    browser.newRule()
+    browser.setName(name)
+    #expect(browser.selectedDraft?.name == name && browser.candidate == nil)
+    browser.edit { $0.action = .shell("open -a Terminal") }
+    browser.save()
+    let saved = try ConfigFile.read(from: file).get()
+    #expect(saved.rules.map { RuleDraft($0).automationTitle } == [name, name])
+    #expect(browser.selection == saved.rules.last?.trigger)
+
+    browser.rename(first.trigger)
+    #expect(browser.isRenaming && browser.selection == first.trigger)
+    browser.setName("")
+    #expect(browser.selectedDraft?.automationTitle == "Shell command")
+    browser.rename(saved.rules[1].trigger)
+    #expect(browser.selection == first.trigger)
+    let preview = try #require(browser.candidate).encoded()
+    browser.save()
+    #expect(try Data(contentsOf: file) == preview)
+    live.apply(ConfigFile.read(from: file))
+    let reopened = RuleBrowser(url: file)
+    reopened.update(live)
+    #expect(reopened.listedRules.map { RuleDraft($0).automationTitle } == ["Shell command", name])
+    #expect(reopened.selectedRule?.name == nil)
+}
+
+@MainActor
+@Test func nameReplayRejectsDivergenceAndPreservesIndependentByteEdits() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    var rule = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .shell("echo é"), name: "Café")
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    func reload() throws {
+        try Config(rules: [rule]).encoded().write(to: file)
+        live.apply(ConfigFile.read(from: file))
+        browser.update(live)
+    }
+    try reload()
+    browser.setName("Cafe\u{301}")
+    #expect(browser.isDirty)
+    rule.action = .shell("echo e\u{301}")
+    try reload()
+    browser.reapply()
+    browser.save()
+    rule.name = "Cafe\u{301}"
+    #expect(try ConfigFile.read(from: file).get().rules == [rule])
+
+    browser.edit { $0.action = .shell("true") }
+    rule.name = "Café"
+    try Config(rules: [rule]).encoded().write(to: file)
+    browser.save() // Before the file watcher delivers the external rename.
+    #expect(browser.hasExternalChanges)
+    browser.reapply()
+    #expect(browser.selectedRule?.action == .shell("true"))
+    #expect(browser.selectedRule?.name?.utf8.elementsEqual("Café".utf8) == true)
+    browser.setName("Local")
+    rule.name = "Cafe\u{301}"
+    try reload()
+    #expect(!browser.canReapply)
+    browser.reapply()
+    #expect(browser.selectedRule?.name == "Local")
+    #expect(try ConfigFile.read(from: file).get().rules == [rule])
+}
+
+@Test func renamingDoesNotReplaceLiveBindings() {
+    var rule = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("echo é"))
+    var original = ConfigState()
+    original.apply(.success(Config(rules: [rule])))
+    var latest = ConfigState()
+    rule.name = "Open Terminal"
+    latest.apply(.success(Config(rules: [rule])))
+    #expect(latest != original)
+    #expect(latest.hasSameBindings(as: original))
+    rule.action = .shell("echo e\u{301}")
+    latest.apply(.success(Config(rules: [rule])))
+    #expect(!latest.hasSameBindings(as: original))
 }

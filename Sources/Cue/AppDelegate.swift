@@ -9,6 +9,13 @@ private let log = Logger(subsystem: "com.shakkernerd.cue", category: "app")
 /// `log stream --level debug --predicate 'subsystem == "com.shakkernerd.cue"'`.
 private let timeline = Logger(subsystem: "com.shakkernerd.cue", category: "timeline")
 
+extension ConfigState {
+    // Keep presentation changes out of the live watcher. Explicit resets on access loss still cancel dwell.
+    func hasSameBindings(as other: ConfigState) -> Bool {
+        rules.elementsEqual(other.rules) { $0.trigger == $1.trigger && $0.action == $1.action }
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let configURL = ConfigFile.defaultURL
@@ -85,8 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             log.info("loaded \(self.config.rules.count) rule(s) from \(self.configURL.path(percentEncoded: false), privacy: .public)")
         }
-        // Setting rules cancels a rule waiting out its dwell; an unchanged rule set must not.
-        if config.rules != before.rules {
+        if !config.hasSameBindings(as: before) {
             watcher.setRules(config.rules)
         }
         checkAccessibility()

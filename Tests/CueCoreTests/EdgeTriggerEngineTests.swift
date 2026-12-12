@@ -166,6 +166,13 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
         #expect(engine.pending == nil)
     }
 
+    @Test mutating func resettingUnchangedRulesOnAccessLossCancelsDwell() {
+        move(rightEdge, pushRight, at: 0)
+        #expect(engine.pending != nil)
+        engine.setRules(engine.rules)
+        #expect(deadline(at: 0.150) == nil)
+    }
+
     @Test mutating func noRulesNeverArm() {
         engine.setRules([])
         move(rightEdge, pushRight, at: 0)
