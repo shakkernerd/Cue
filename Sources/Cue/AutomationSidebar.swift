@@ -111,6 +111,12 @@ struct AutomationSidebar: View {
                             .toggleStyle(.switch)
                             .controlSize(.small)
                             .labelsHidden()
+                            .overlay {
+                                if browser.sidebarSelection == .saved(rule.trigger) {
+                                    Capsule().stroke(.primary.opacity(0.7), lineWidth: 1.5)
+                                        .allowsHitTesting(false)
+                                }
+                            }
                             .disabled(!browser.canToggle)
                         }
                         .tag(AutomationSelection.saved(rule.trigger))
