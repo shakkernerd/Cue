@@ -230,7 +230,9 @@ final class RuleBrowser {
 
     func newRule() { navigate(.new) }
 
-    var canDuplicate: Bool { !isDirty && pendingNavigation == nil && config.error == nil }
+    var canDuplicate: Bool {
+        !isDirty && pendingNavigation == nil && config.error == nil && availableTrigger != nil
+    }
 
     func duplicate(_ source: Rule) {
         // A menu can outlive its row during a reload.

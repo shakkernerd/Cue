@@ -400,6 +400,14 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.availableTrigger == nil)
     browser.newRule()
     #expect(!browser.isDirty)
+    browser.duplicate(rules[0])
+    #expect(!browser.isDirty)
+
+    rules.removeLast()
+    config.apply(.success(Config(rules: rules)))
+    browser.update(config)
+    browser.duplicate(rules[0])
+    #expect(browser.isCreating && browser.conflictingRule == rules[0])
 }
 
 @MainActor

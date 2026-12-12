@@ -86,7 +86,7 @@ In JSON, add a string such as `"name": "Open Terminal"` alongside `trigger` and 
 
 ### Duplicating an automation
 
-Choose **Duplicate** from the **…** menu beside the title or right-click a sidebar row and choose **Duplicate**. Cue opens a draft with an editable copy name and the same action. Change the edge or modifiers to give it a free trigger, then choose **Save** to append it. **Cancel** leaves the original untouched.
+Choose **Duplicate** from the **…** menu beside the title or right-click a sidebar row and choose **Duplicate**. Cue opens a draft with an editable copy name and the same action. Change the edge or modifiers to give it a free trigger, then choose **Save** to append it. **Cancel** leaves the original untouched. If every trigger is in use, **Duplicate** is unavailable until you free one.
 
 ### Choosing an action
 
