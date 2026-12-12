@@ -400,6 +400,14 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.availableTrigger == nil)
     browser.newRule()
     #expect(!browser.isDirty)
+    browser.duplicate(rules[0])
+    #expect(!browser.isDirty)
+
+    rules.removeLast()
+    config.apply(.success(Config(rules: rules)))
+    browser.update(config)
+    browser.duplicate(rules[0])
+    #expect(browser.isCreating && browser.conflictingRule == rules[0])
 }
 
 @MainActor
@@ -776,4 +784,74 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.resolveNavigation(.discard))
     #expect(browser.selectedRule == target)
     #expect(browser.conflictingRule == nil)
+}
+
+@MainActor
+@Test func duplicatingFromAnotherRowPreservesTheSourceAndRequiresAFreeTrigger() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("true"), name: "Shell command copy")
+    let source = Rule(trigger: .init(edge: .right, modifiers: .option), action: .shell("echo e\u{301}  "))
+    let initial = Config(rules: [first, source])
+    try initial.encoded().write(to: file)
+    var live = ConfigState()
+    live.apply(.success(initial))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+
+    browser.showsJSON = true
+    browser.duplicate(source)
+    #expect(!browser.showsJSON)
+    var copy = source
+    copy.name = "Shell command copy 2"
+    #expect(browser.sidebarSelection == .draft)
+    #expect(browser.selectedRule == copy)
+    #expect(browser.conflictingRule == source)
+    browser.duplicate(first)
+    #expect(browser.selectedRule == copy)
+    browser.discard()
+    #expect(browser.selectedRule == first)
+    #expect(try ConfigFile.read(from: file).get() == initial)
+
+    browser.duplicate(source)
+    browser.save()
+    #expect(browser.isDirty)
+    #expect(try ConfigFile.read(from: file).get() == initial)
+    copy.trigger.edge = .bottom
+    browser.edit { $0.trigger = copy.trigger }
+    #expect(browser.conflictingRule == nil)
+    browser.save()
+    browser.save()
+    #expect(browser.sidebarSelection == .saved(copy.trigger))
+    #expect(try ConfigFile.read(from: file).get().rules == [first, source, copy])
+}
+
+@MainActor
+@Test func duplicatingASelectedShortcutRejectsStaleMenuItemsAndNavigatesToTheLiveConflict() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    var source = Rule(trigger: .init(edge: .top, modifiers: []), action: .keys(try .parse("cmd+k")), name: "Find")
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    func reload() throws {
+        try Config(rules: [source]).encoded().write(to: file)
+        live.apply(ConfigFile.read(from: file))
+        browser.update(live)
+    }
+
+    try reload()
+    browser.duplicate(source)
+    #expect(browser.selectedRule?.action == source.action)
+    #expect(browser.selectedRule?.name == "Find copy")
+    #expect(browser.conflictingRule == source)
+    let previous = source
+    source.name = "Search"
+    try reload()
+    #expect(browser.hasExternalChanges)
+    #expect(browser.conflictingRule == source)
+    browser.navigate(.saved(source.trigger))
+    #expect(browser.resolveNavigation(.discard))
+    #expect(browser.selectedRule == source)
+    browser.duplicate(previous)
+    #expect(!browser.isDirty)
 }

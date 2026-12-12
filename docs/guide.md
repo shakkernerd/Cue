@@ -86,6 +86,10 @@ Enter an optional name when creating an automation. To change it later, choose *
 
 In JSON, add a string such as `"name": "Open Terminal"` alongside `trigger` and `action`. Cue leaves existing files untouched when opening them. Older versions reject rules with `name`, so remove this field before switching back.
 
+### Duplicating an automation
+
+Choose **Duplicate** from the **…** menu beside the title or right-click a sidebar row and choose **Duplicate**. Cue opens a draft with an editable copy name and the same action. Change the edge or modifiers to give it a free trigger, then choose **Save** to append it. **Cancel** leaves the original untouched. If every trigger is in use, **Duplicate** is unavailable until you free one.
+
 ### Choosing an action
 
 For a **Keystroke** action, click **Press to record** or the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save**, to apply your changes.
