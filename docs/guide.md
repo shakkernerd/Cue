@@ -90,6 +90,10 @@ In JSON, add a string such as `"name": "Open Terminal"` alongside `trigger` and 
 
 Choose **Duplicate** from the **…** menu beside the title or right-click a sidebar row and choose **Duplicate**. Cue opens a draft with an editable copy name and the same action. Change the edge or modifiers to give it a free trigger, then choose **Save** to append it. **Cancel** leaves the original untouched. If every trigger is in use, **Duplicate** is unavailable until you free one.
 
+### Deleting an automation
+
+Save or discard any draft first. Right-click a row or open **Automation options** (…) beside the selected title and choose **Delete…**. Check the name and trigger, then choose **Delete** or **Cancel**. Deleting the last automation leaves an empty list in the config file. Choose **New automation** to start again.
+
 ### Choosing an action
 
 For a **Keystroke** action, click **Press to record** or the current shortcut and press the new combination. Cue records the physical key position using the same US ANSI key names as the config file. Escape cancels, Tab moves focus, and unsupported keys leave the current shortcut intact. Recording edits the draft. If you record Command-S, holding S leaves the draft unsaved. Release it and press Command-S again, or choose **Save**, to apply your changes.

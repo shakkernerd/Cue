@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func apply(_ result: Result<Config, ConfigError>, force: Bool) {
         let before = config
         config.apply(result)
-        ruleEditor?.browser.update(config)
+        if let browser = ruleEditor?.browser, browser.config != config { browser.update(config) }
         guard force || config != before else { return }
         if let error = config.error {
             log.error("config error: \(error.description, privacy: .public)")

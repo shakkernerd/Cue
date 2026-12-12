@@ -57,6 +57,7 @@ final class RuleBrowser {
     private(set) var isCreating = false
     var isRenaming = false
     private(set) var saveError: String?
+    var deletionTarget: Rule?
     private var alternateAction: Action?
 
     enum Destination: Equatable {
@@ -233,6 +234,26 @@ final class RuleBrowser {
     }
 
     func newRule() { navigate(.new) }
+
+    var canDelete: Bool { !isDirty && pendingNavigation == nil && config.error == nil }
+
+    func delete(_ target: Rule) {
+        guard canDelete else { return }
+        // The menu or alert may still be showing a rule that was replaced on disk.
+        let original = Config(rules: config.rules)
+        guard let index = original.rules.firstIndex(of: target) else {
+            saveError = "The config changed on disk. Check the automation and try again."
+            return
+        }
+        var remaining = original
+        remaining.rules.remove(at: index)
+        guard persist(remaining, replacing: original) else { return }
+        if remaining.rules.isEmpty { showsJSON = false }
+        if selection == target.trigger {
+            selection = remaining.rules.indices.contains(index)
+                ? remaining.rules[index].trigger : remaining.rules.last?.trigger
+        }
+    }
 
     var canDuplicate: Bool {
         !isDirty && pendingNavigation == nil && config.error == nil && availableTrigger != nil
