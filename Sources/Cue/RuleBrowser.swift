@@ -138,8 +138,10 @@ final class RuleBrowser {
         return singles + combinations.filter { !singles.contains($0) }
     }()
 
-    var availableTrigger: Trigger? {
-        let used = Set(config.rules.map(\.trigger))
+    var availableTrigger: Trigger? { Self.availableTrigger(in: config.rules) }
+
+    static func availableTrigger(in rules: [Rule]) -> Trigger? {
+        let used = Set(rules.map(\.trigger))
         for modifiers in Self.modifierChoices {
             for edge in [Edge.right, .left, .top, .bottom] {
                 let trigger = Trigger(edge: edge, modifiers: modifiers)

@@ -117,7 +117,7 @@ private struct RuleEditorView: View {
                     AutomationWelcome(browser: browser)
                 } else {
                     ContentUnavailableView("Unable to load automations", systemImage: "exclamationmark.triangle",
-                                           description: Text("Choose Open Config in the Cue menu to fix the configuration."))
+                                           description: Text("Choose Advanced → Open Config in the Cue menu to fix the configuration."))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 feedback
@@ -272,6 +272,7 @@ private struct AutomationWelcome: View {
             }
             .frame(maxWidth: 355)
             Button("Start from scratch", action: browser.newRule)
+                .keyboardShortcut(browser.emptyState == .welcome ? KeyboardShortcut("n") : nil)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

@@ -121,6 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editor.window?.makeKeyAndOrderFront(nil)
     }
 
+    @objc private func newAutomation() {
+        editRules()
+        ruleEditor?.browser.navigate(.new)
+    }
+
     @objc private func openConfig() {
         do {
             try ConfigFile.createIfMissing(at: configURL)
@@ -275,6 +280,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let trusted = AXIsProcessTrusted()
         updateAccessibility(trusted: trusted)
+        populateMenu(menu, trusted: trusted)
+    }
+
+    func populateMenu(_ menu: NSMenu, trusted: Bool) {
         menu.removeAllItems()
 
         if trusted {
@@ -293,7 +302,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        menu.addItem(Self.action("Manage Automations…", #selector(editRules), target: self))
+        let manage = Self.action("Manage Automations…", #selector(editRules), key: "o", target: self)
+        manage.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: nil)
+        menu.addItem(manage)
+
+        // A save in the editor can precede the file watcher's notification.
+        let current = ruleEditor?.browser.config ?? config
+        let canCreate = current.error == nil && RuleBrowser.availableTrigger(in: current.rules) != nil
+        let create = canCreate
+            ? Self.action("New Automation…", #selector(newAutomation), key: "n", target: self)
+            : Self.info("New Automation…")
+        create.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
+        menu.addItem(create)
+
         let paused = watcher.isPaused
         let title = paused ? "Resume Cue" : "Pause Cue"
         let pause = trusted && (paused || count > 0)
@@ -301,8 +322,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             : Self.info(title)
         pause.image = NSImage(systemSymbolName: paused ? "play" : "pause", accessibilityDescription: nil)
         menu.addItem(pause)
-        menu.addItem(Self.action("Open Config", #selector(openConfig), key: ",", target: self))
-        menu.addItem(Self.action("Reload Config", #selector(reloadConfigFromMenu), key: "r", target: self))
         menu.addItem(.separator())
 
         let loginItem = LoginItemStatus(SMAppService.mainApp.status)
@@ -326,6 +345,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             loginItemFailure = nil
         }
+
+        let advanced = NSMenu(title: "Advanced")
+        advanced.addItem(Self.action("Open Config", #selector(openConfig), key: ",", target: self))
+        advanced.addItem(Self.action("Reload Config", #selector(reloadConfigFromMenu), key: "r", target: self))
+        menu.addItem(withTitle: advanced.title, action: nil, keyEquivalent: "").submenu = advanced
+
         menu.addItem(.separator())
         menu.addItem(Self.action("Quit Cue", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
     }
