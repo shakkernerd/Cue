@@ -24,3 +24,20 @@ import Testing
         #expect(browser.isDirty == (edge != rule.trigger.edge))
     }
 }
+
+@MainActor
+@Test func reselectingTheCurrentEdgeKeepsTheAlternateAction() throws {
+    let browser = RuleBrowser()
+    let rule = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .keys(try .parse("f20")))
+    var config = ConfigState()
+    config.apply(.success(Config(rules: [rule])))
+    browser.update(config)
+
+    browser.selectActionKind(.shell)
+    browser.edit { $0.action = .shell("echo preserved") }
+    browser.selectActionKind(.keys)
+    TriggerControls(browser: browser, trigger: rule.trigger, phase: .idle).selectEdge(.right)
+    browser.selectActionKind(.shell)
+
+    #expect(browser.selectedRule?.action == .shell("echo preserved"))
+}

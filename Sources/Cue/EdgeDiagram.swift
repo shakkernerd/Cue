@@ -25,6 +25,7 @@ struct TriggerControls: View {
     }
 
     func selectEdge(_ edge: CueCore.Edge) {
+        guard edge != trigger.edge else { return }
         browser.edit { $0.trigger.edge = edge }
     }
 
