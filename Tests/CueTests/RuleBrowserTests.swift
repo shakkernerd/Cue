@@ -420,6 +420,11 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.save()
     #expect(try ConfigFile.read(from: file).get().rules.first?.trigger.edge == .left)
     #expect(browser.showsAccessNotice)
+    let trigger = try #require(browser.selection)
+    browser.setEnabled(false, for: trigger)
+    #expect(!browser.showsAccessNotice)
+    browser.setEnabled(true, for: trigger)
+    #expect(browser.showsAccessNotice)
     browser.accessibilityAllowed = true
     #expect(!browser.showsAccessNotice)
     browser.accessibilityAllowed = false
@@ -581,9 +586,85 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     latest.apply(.success(Config(rules: [rule])))
     #expect(latest != original)
     #expect(latest.hasSameBindings(as: original))
+    rule.enabled = false
+    latest.apply(.success(Config(rules: [rule])))
+    #expect(!latest.hasSameBindings(as: original))
+    rule.enabled = true
     rule.action = .shell("echo e\u{301}")
     latest.apply(.success(Config(rules: [rule])))
     #expect(!latest.hasSameBindings(as: original))
+}
+
+@MainActor
+@Test func switchesSaveOnlyTheTargetWhileEditingOrCreating() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: Trigger(edge: .top, modifiers: []), action: .shell("  echo e\u{301}\n"), name: "Café")
+    let second = Rule(trigger: Trigger(edge: .left, modifiers: []), action: .keys(try .parse("cmd+a")))
+    var saved = Config(rules: [first, second])
+    try saved.encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.onWriteResult = { result in
+        live.apply(result)
+        browser.update(live)
+    }
+    defer { browser.onWriteResult = nil }
+    browser.edit { $0.trigger.edge = .right }
+    browser.setName("Draft name")
+    for index in saved.rules.indices.reversed() {
+        browser.setEnabled(false, for: saved.rules[index].trigger)
+        saved.rules[index].enabled = false
+        #expect(live.rules == saved.rules)
+        #expect(try ConfigFile.read(from: file).get() == saved)
+        #expect(browser.selection == first.trigger)
+        #expect(browser.selectedRule?.trigger.edge == .right)
+        #expect(browser.isDirty && !browser.hasExternalChanges)
+    }
+    browser.save()
+    saved.rules[0].trigger.edge = .right
+    saved.rules[0].name = "Draft name"
+    #expect(try ConfigFile.read(from: file).get() == saved)
+    browser.newRule()
+    browser.setEnabled(true, for: saved.rules[0].trigger)
+    saved.rules[0].enabled = true
+    #expect(browser.isCreating && !browser.hasExternalChanges)
+    #expect(browser.selectedDraft?.enabled == true)
+    #expect(browser.candidate == nil)
+    browser.discard()
+    #expect(try ConfigFile.load(from: file).get() == saved)
+}
+
+@MainActor
+@Test func failedOrConflictingSwitchKeepsDraftAndFile() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let rule = Rule(trigger: Trigger(edge: .top, modifiers: []), action: .shell("true"))
+    var saved = Config(rules: [rule])
+    try saved.encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    var live = ConfigState()
+    live.apply(ConfigFile.read(from: file))
+    browser.update(live)
+    browser.edit { $0.trigger.edge = .bottom }
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+    defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+    browser.setEnabled(false, for: rule.trigger)
+    #expect(browser.saveError != nil)
+    #expect(browser.selectedRule?.enabled == true)
+    #expect(try ConfigFile.read(from: file).get() == saved)
+    try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+    saved.rules[0].action = .shell("external")
+    try saved.encoded().write(to: file)
+    browser.setEnabled(false, for: rule.trigger)
+    #expect(browser.hasExternalChanges && !browser.canToggle)
+    #expect(try ConfigFile.read(from: file).get() == saved)
+    #expect(browser.selectedRule?.trigger.edge == .bottom)
+    browser.reapply()
+    #expect(browser.selectedRule?.action == .shell("external"))
+    #expect(browser.selectedRule?.enabled == true)
 }
 
 @MainActor

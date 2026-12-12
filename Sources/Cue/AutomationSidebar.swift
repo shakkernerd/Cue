@@ -25,16 +25,24 @@ private extension Modifiers {
     }
 }
 
+private extension Trigger {
+    var edgeLabel: String { "\(edge.rawValue.capitalized) edge" }
+
+    var gestureLabel: String {
+        let names = modifiers.description.replacingOccurrences(of: "+", with: " + ").capitalized
+        return modifiers.isEmpty ? edgeLabel : "\(names) + \(edgeLabel)"
+    }
+}
+
 private struct AutomationRow: View {
     let rule: RuleDraft
     let isDraft: Bool
 
     var body: some View {
         let trigger = rule.trigger
-        let edge = "\(trigger.edge.rawValue.capitalized) edge"
         let modifiers = trigger.modifiers
-        let names = modifiers.description.replacingOccurrences(of: "+", with: " + ").capitalized
-        let gesture = modifiers.isEmpty ? edge : "\(names) + \(edge)"
+        let edge = trigger.edgeLabel
+        let gesture = trigger.gestureLabel
         let title = isDraft ? rule.displayName ?? "New automation" : rule.automationTitle
         HStack(spacing: 9) {
             Image(systemName: rule.kind == .keys ? "keyboard" : "terminal")
@@ -90,9 +98,23 @@ struct AutomationSidebar: View {
                     set: { browser.sidebarSelection = $0 }
                 )) {
                     ForEach(browser.listedRules, id: \.trigger) { rule in
-                        AutomationRow(rule: RuleDraft(rule), isDraft: false)
-                            .tag(AutomationSelection.saved(rule.trigger))
-                            .contextMenu { AutomationMenu(browser: browser, rule: rule) }
+                        let saved = RuleDraft(rule)
+                        HStack {
+                            AutomationRow(rule: saved, isDraft: false)
+                            Spacer(minLength: 0)
+                            Toggle(isOn: Binding(
+                                get: { rule.enabled },
+                                set: { browser.setEnabled($0, for: rule.trigger) }
+                            )) {
+                                Text("Enable \(saved.automationTitle), \(rule.trigger.gestureLabel)")
+                            }
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .disabled(!browser.canToggle)
+                        }
+                        .tag(AutomationSelection.saved(rule.trigger))
+                        .contextMenu { AutomationMenu(browser: browser, rule: rule) }
                     }
                     if browser.isCreating, let draft = browser.selectedDraft {
                         AutomationRow(rule: draft, isDraft: true)

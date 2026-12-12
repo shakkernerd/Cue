@@ -57,7 +57,7 @@ Choose **Resume Cue** and push into an edge again to use the latest valid rules.
 
 Cue listens for pointer movement without blocking, delaying or changing it. The gesture detector reads modifier flags from pointer events and checks the current modifiers again at the end of the pause. It doesn’t monitor keystrokes.
 
-A rule fires once per arrival when all four conditions hold.
+An enabled rule fires once per arrival when all four conditions hold.
 
 - The pointer is on an **outer** edge of its display. Only the part with no adjacent display counts. Where another display adjoins, the pointer crosses over instead of resting, so that part never fires.
 - The pointer is still moving toward the edge when it reaches it. This is the **push**. A pointer placed or moved onto the edge by software has no push and does not arm the rule.
@@ -71,6 +71,8 @@ To fire the rule again, move the pointer off that edge and push into it again.
 Open the Cue menu and choose **Manage Automations…** (⌘O) to open or return to the editor. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations.
 
 If you switch automations, choose **New automation** or quit Cue with an unsaved draft, choose **Save**, **Discard** or **Keep Editing**. A failed save leaves the draft open. If the automation you chose disappears from the file before you confirm, Cue keeps the draft open instead of switching to a different row.
+
+Use the switch next to a saved automation to turn it off or back on. The change saves immediately, even while you edit another automation. Unsaved edits stay in the editor. Turning an automation off cancels a pending gesture and keeps its trigger reserved. **Try gesture** still works without running the action.
 
 Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
@@ -140,6 +142,8 @@ Each rule has a `trigger` and an `action`. This configuration combines the four 
 - `action`: exactly one of
   - `keys`: the keystroke to post, written as modifiers and one key joined by `+`, such as `ctrl+shift+4`, `cmd+option+left` or `f13`. Case and spaces around `+` do not matter.
   - `shell`: a command to run, such as `"open -a Safari"` or `"~/bin/desk.sh"`. See [Shell commands](#shell-commands).
+
+The optional `enabled` field defaults to `true`. Cue writes `"enabled": false` for disabled rules and omits the field for enabled rules. Older versions reject files that contain this field.
 
 Two rules may not share the same edge and modifiers. When a trigger is taken, Cue shows which automation uses it and disables **Save** and **Try gesture**. Change the edge or modifiers to keep editing, or choose **View automation**. Choose **Keep Editing** to stay with your draft or **Discard** to open the other automation.
 

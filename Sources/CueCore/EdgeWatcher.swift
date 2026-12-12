@@ -38,7 +38,7 @@ public final class EdgeWatcher {
         rules: [Rule], dwell: Double = EdgeTriggerEngine.defaultDwell, environment: Environment,
         fire: @escaping @MainActor (Rule) -> Void
     ) {
-        engine = EdgeTriggerEngine(rules: rules, dwell: dwell)
+        engine = EdgeTriggerEngine(rules: rules.filter(\.enabled), dwell: dwell)
         self.environment = environment
         self.fire = fire
     }
@@ -55,7 +55,7 @@ public final class EdgeWatcher {
     }
 
     public func setRules(_ rules: [Rule]) {
-        engine.setRules(rules)
+        engine.setRules(rules.filter(\.enabled))
         schedule()
     }
 

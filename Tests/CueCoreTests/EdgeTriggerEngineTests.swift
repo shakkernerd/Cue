@@ -191,6 +191,34 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
 
 @MainActor
 @Suite struct EdgeWatcherTimerTests {
+    @Test func disabledRulesNeverArmAndDisablingCancelsTheDwell() async throws {
+        var disabled = usbc
+        disabled.enabled = false
+        var fired: [Rule] = []
+        let watcher = EdgeWatcher(
+            rules: [disabled, hdmi],
+            environment: .init(layout: { layout }, currentInput: { (rightEdge, .control) }),
+            fire: { fired.append($0) }
+        )
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending == nil)
+        watcher.pointerMoved(to: leftEdge, delta: pushLeft, modifiers: .control)
+        #expect(watcher.pending?.rule == hdmi)
+        watcher.setRules([usbc])
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending?.rule == usbc)
+        watcher.setRules([disabled])
+        #expect(watcher.pending == nil)
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        #expect(watcher.pending == nil)
+        watcher.setRules([usbc])
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(fired.isEmpty)
+        watcher.pointerMoved(to: rightEdge, delta: pushRight, modifiers: .control)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(fired == [usbc])
+    }
+
     /// The dwell runs on a real timer: the rule fires with no further events after the push.
     @Test func firesAfterTheDwellWithoutFurtherEvents() async throws {
         var fired: [(rule: Rule, at: Double)] = []

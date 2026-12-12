@@ -85,6 +85,21 @@ import Testing
         #expect(config.rules[1].action == .keys(try KeySpec.parse("ctrl+shift+1")))
     }
 
+    @Test func enabledDefaultsToTrueAndDisabledTriggersStayReserved() throws {
+        let rule = #""trigger":{"edge":"left","modifiers":[]},"action":{"shell":"true"}"#
+        let legacy = try parse(#"{"rules":[{\#(rule)}]}"#)
+        #expect(legacy.rules.first?.enabled == true)
+        #expect(try parse(#"{"rules":[{\#(rule),"enabled":true}]}"#) == legacy)
+        #expect(try !String(decoding: legacy.encoded(), as: UTF8.self).contains("enabled"))
+        let off = try parse(#"{"rules":[{\#(rule),"enabled":false}]}"#)
+        #expect(off.rules.first?.enabled == false)
+        #expect(try Config.parse(off.encoded()) == off)
+        #expect(error(#"{"rules":[{\#(rule),"enabled":false},{\#(rule)}]}"#)?.contains("same edge") == true)
+        for invalid in ["0", "1", "null", #""false""#] {
+            #expect(error(#"{"rules":[{\#(rule),"enabled":\#(invalid)}]}"#) == "rules[0].enabled: expected true or false")
+        }
+    }
+
     @Test func parsesAShellAction() throws {
         let config = try parse(#"""
             {"rules": [

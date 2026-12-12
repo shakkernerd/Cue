@@ -183,8 +183,8 @@ private struct RuleEditorView: View {
 
     private var footer: some View {
         HStack {
-            if browser.selectedDraft != nil {
-                Text(browser.isDirty ? "Draft" : "Saved")
+            if let rule = browser.selectedDraft {
+                Text(browser.isDirty ? "Draft" : rule.enabled ? "Saved" : "Disabled")
                     .foregroundStyle(.secondary)
             }
             Spacer()

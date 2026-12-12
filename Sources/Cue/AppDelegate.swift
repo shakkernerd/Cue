@@ -12,7 +12,9 @@ private let timeline = Logger(subsystem: "com.shakkernerd.cue", category: "timel
 extension ConfigState {
     // Keep presentation changes out of the live watcher. Explicit resets on access loss still cancel dwell.
     func hasSameBindings(as other: ConfigState) -> Bool {
-        rules.elementsEqual(other.rules) { $0.trigger == $1.trigger && $0.action == $1.action }
+        rules.elementsEqual(other.rules) {
+            $0.trigger == $1.trigger && $0.action == $1.action && $0.enabled == $1.enabled
+        }
     }
 }
 
@@ -92,7 +94,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func apply(_ result: Result<Config, ConfigError>, force: Bool) {
         let before = config
         config.apply(result)
-        // The editor may have saved since the previous watcher delivery.
         ruleEditor?.browser.update(config)
         guard force || config != before else { return }
         if let error = config.error {
@@ -114,6 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let editor = ruleEditor ?? RuleEditorWindow(config: config, url: configURL, emptyState: emptyState) { [weak self] in
             self?.allowAccessibility()
         }
+        // A pending dwell can expire before the file watcher delivers an editor save.
+        editor.browser.onWriteResult = { [weak self] result in self?.apply(result, force: false) }
         ruleEditor = editor
         checkAccessibility()
         NSApp.activate(ignoringOtherApps: true)
@@ -167,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         // Retry a failed tap, or wait for access while there is something to activate.
-        if tap.isRunning || (!trusted && config.rules.isEmpty) {
+        if tap.isRunning || (!trusted && !config.rules.contains(where: \.enabled)) {
             trustPoll?.invalidate()
             trustPoll = nil
         } else if trustPoll == nil {
@@ -317,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let paused = watcher.isPaused
         let title = paused ? "Resume Cue" : "Pause Cue"
-        let pause = trusted && (paused || count > 0)
+        let pause = trusted && (paused || config.rules.contains(where: \.enabled))
             ? Self.action(title, #selector(togglePause), target: self)
             : Self.info(title)
         pause.image = NSImage(systemSymbolName: paused ? "play" : "pause", accessibilityDescription: nil)
