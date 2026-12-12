@@ -167,6 +167,7 @@ final class RuleBrowser {
         newRule()
         edit {
             $0.trigger = Trigger(edge: .right, modifiers: .control)
+            $0.name = "Open Terminal"
             $0.action = .shell("open -a Terminal")
         }
     }

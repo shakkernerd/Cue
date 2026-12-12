@@ -423,7 +423,8 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     let browser = RuleBrowser(url: file, emptyState: .welcome)
     browser.update(state)
     browser.useTerminalExample()
-    let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"))
+    let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"),
+                       name: "Open Terminal")
     #expect(browser.selectedRule == example)
     #expect(browser.isCreating && !browser.showsAccessNotice)
     #expect(try ConfigFile.read(from: file).get().rules.isEmpty)

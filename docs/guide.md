@@ -20,7 +20,7 @@ cp -R build/Cue.app /Applications/
 open /Applications/Cue.app
 ```
 
-Cue appears in the menu bar (no Dock icon). When Cue creates its config file, it opens the editor. Choose **Use example** for a Control + right edge draft that opens Terminal with `open -a Terminal`, or **Start from scratch** for a blank action. **Try gesture** previews the example without opening Terminal. **Cancel** leaves the file empty so you can try again.
+Cue appears in the menu bar (no Dock icon). When Cue creates its config file, it opens the editor. Choose **Use example** for an **Open Terminal** draft that uses Control + right edge to open Terminal with `open -a Terminal`, or **Start from scratch** for a blank action. **Try gesture** previews the example without opening Terminal. **Cancel** leaves the file empty so you can try again.
 
 If the file already exists, Cue starts in the menu bar, even with no rules. Choose **Manage Automations…** to return to the editor.
 
