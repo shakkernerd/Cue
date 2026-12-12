@@ -17,7 +17,6 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
         window.title = "Cue Rules"
         window.contentView = NSHostingView(rootView: RuleEditorView(
             browser: browser, simulation: simulation, allowAccessibility: allowAccessibility))
-        window.contentMinSize = NSSize(width: 580, height: 355)
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
@@ -37,11 +36,16 @@ private struct RuleEditorView: View {
     @State private var showsJSON = false
 
     var body: some View {
-        if browser.selectedDraft == nil && browser.config.error == nil {
-            AutomationWelcome(browser: browser)
-        } else {
-            editor
+        Group {
+            if browser.emptyState == .welcome && browser.selectedDraft == nil {
+                AutomationWelcome(browser: browser)
+            } else {
+                editor
+            }
         }
+        .frame(minWidth: 580, minHeight: 355)
+        .onChange(of: browser.selectedDraft) { simulation.stop() }
+        .onChange(of: browser.isDirty) { simulation.stop() }
     }
 
     private var editor: some View {
@@ -112,6 +116,8 @@ private struct RuleEditorView: View {
                         }.frame(maxWidth: .infinity)
                     }
                 }
+            } else if browser.config.error == nil {
+                AutomationWelcome(browser: browser)
             } else {
                 ContentUnavailableView("Unable to load automations", systemImage: "exclamationmark.triangle")
             }
@@ -162,8 +168,6 @@ private struct RuleEditorView: View {
         .onChange(of: showsJSON) {
             if showsJSON { simulation.stop() }
         }
-        .onChange(of: browser.selectedDraft) { simulation.stop() }
-        .onChange(of: browser.isDirty) { simulation.stop() }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
