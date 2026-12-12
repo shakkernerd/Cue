@@ -68,13 +68,19 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 ## Configure
 
-Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows the shortcut or **Shell command** above its trigger. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations. Save or discard edits before switching.
+Choose **Manage Automations…** in the Cue menu. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations. Save or discard edits before switching.
 
 Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
 ### Creating an automation
 
 Choose **New automation** to start with an unused edge and modifier combination. Cue leaves the shortcut blank. Record one or enter a shell command to enable **Try gesture** and **Save**. Until then, **JSON** shows a reminder to complete the action. **Cancel** returns to the previous selection. **Save** appends the draft after the existing rules and selects it.
+
+### Naming an automation
+
+Enter an optional name when creating an automation. To change it later, choose **Rename** from the **…** menu beside the title or right-click a sidebar row and choose **Rename**. Clear the field to remove the name. Choose **Save** to write your changes. Names may repeat. The trigger identifies the automation.
+
+In JSON, add a string such as `"name": "Open Terminal"` alongside `trigger` and `action`. Cue leaves existing files untouched when opening them. Older versions reject rules with `name`, so remove this field before switching back.
 
 ### Choosing an action
 

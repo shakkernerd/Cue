@@ -10,6 +10,11 @@ enum RuleActionKind {
 struct RuleDraft: Equatable {
     var trigger: Trigger
     var action: Action?
+    var name: String?
+
+    static func == (lhs: RuleDraft, rhs: RuleDraft) -> Bool {
+        lhs.trigger == rhs.trigger && lhs.action == rhs.action && Rule.sameName(lhs.name, rhs.name)
+    }
 
     init(trigger: Trigger, action: Action? = nil) {
         self.trigger = trigger
@@ -18,6 +23,7 @@ struct RuleDraft: Equatable {
 
     init(_ rule: Rule) {
         self.init(trigger: rule.trigger, action: rule.action)
+        name = rule.name
     }
 
     var kind: RuleActionKind {
@@ -28,7 +34,7 @@ struct RuleDraft: Equatable {
     var rule: Rule? {
         guard let action else { return nil }
         if case .shell(let command) = action, command.allSatisfy(\.isWhitespace) { return nil }
-        return Rule(trigger: trigger, action: action)
+        return Rule(trigger: trigger, action: action, name: name)
     }
 }
 
@@ -45,11 +51,15 @@ final class RuleBrowser {
     private var original: Config?
     private var draft: RuleDraft?
     private(set) var isCreating = false
+    var isRenaming = false
     private(set) var saveError: String?
     private var alternateAction: Action?
     var selection: Trigger? {
         didSet {
-            if oldValue != selection { alternateAction = nil }
+            if oldValue != selection {
+                alternateAction = nil
+                isRenaming = false
+            }
         }
     }
 
@@ -82,7 +92,7 @@ final class RuleBrowser {
     var isDirty: Bool { draft != nil }
     var hasExternalChanges: Bool { original.map { $0.rules != config.rules } ?? false }
 
-    private var originalRule: Rule? {
+    var originalRule: Rule? {
         isCreating ? nil : listedRules.first { $0.trigger == selection }
     }
     var selectedDraft: RuleDraft? { draft ?? originalRule.map(RuleDraft.init) }
@@ -132,11 +142,22 @@ final class RuleBrowser {
         return nil
     }
 
+    func rename(_ trigger: Trigger) {
+        sidebarSelection = .saved(trigger)
+        guard sidebarSelection == .saved(trigger) else { return }
+        isRenaming = true
+    }
+
+    func setName(_ text: String) {
+        edit { $0.name = text.isEmpty ? nil : text }
+    }
+
     func newRule() {
         guard !isDirty, config.error == nil, let trigger = availableTrigger else { return }
         original = Config(rules: config.rules)
         alternateAction = nil
         isCreating = true
+        isRenaming = false
         draft = RuleDraft(trigger: trigger)
         saveError = nil
     }
@@ -155,7 +176,7 @@ final class RuleBrowser {
         change(&rule)
         saveError = nil
         if rule == originalRule.map(RuleDraft.init) {
-            discard()
+            resetDraft()
         } else {
             original = original ?? Config(rules: config.rules)
             draft = rule
@@ -183,6 +204,11 @@ final class RuleBrowser {
     }
 
     func discard() {
+        isRenaming = false
+        resetDraft()
+    }
+
+    private func resetDraft() {
         isCreating = false
         alternateAction = nil
         draft = nil
@@ -199,6 +225,12 @@ final class RuleBrowser {
         if draft.action != originalRule.action {
             guard latest.action == originalRule.action || latest.action == draft.action else { return nil }
             latest.action = draft.action
+        }
+        if !Rule.sameName(draft.name, originalRule.name) {
+            guard Rule.sameName(latest.name, originalRule.name) || Rule.sameName(latest.name, draft.name) else {
+                return nil
+            }
+            latest.name = draft.name
         }
         latest.trigger = draft.trigger
         return latest

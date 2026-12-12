@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             log.info("loaded \(self.config.rules.count) rule(s) from \(self.configURL.path(percentEncoded: false), privacy: .public)")
         }
-        // Setting rules cancels a rule waiting out its dwell; an unchanged rule set must not.
+        // The engine preserves the current dwell across name-only edits.
         if config.rules != before.rules {
             watcher.setRules(config.rules)
         }

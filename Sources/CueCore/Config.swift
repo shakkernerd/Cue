@@ -31,10 +31,25 @@ public enum Action: Hashable, Sendable {
 public struct Rule: Hashable, Sendable {
     public var trigger: Trigger
     public var action: Action
+    public var name: String?
 
-    public init(trigger: Trigger, action: Action) {
+    public init(trigger: Trigger, action: Action, name: String? = nil) {
         self.trigger = trigger
         self.action = action
+        self.name = name
+    }
+
+    // Coordinated saves and draft replay must notice even canonically equivalent edits.
+    package static func sameName(_ lhs: String?, _ rhs: String?) -> Bool {
+        switch (lhs, rhs) {
+        case let (a?, b?): a.utf8.elementsEqual(b.utf8)
+        case (nil, nil): true
+        default: false
+        }
+    }
+
+    public static func == (lhs: Rule, rhs: Rule) -> Bool {
+        lhs.trigger == rhs.trigger && lhs.action == rhs.action && sameName(lhs.name, rhs.name)
     }
 }
 
@@ -56,7 +71,12 @@ public struct Config: Equatable, Sendable {
             case .keys(let keys): ["keys": keys.description]
             case .shell(let command): ["shell": command]
             }
-            return ["trigger": ["edge": rule.trigger.edge.rawValue, "modifiers": names], "action": action]
+            var object: [String: Any] = [
+                "trigger": ["edge": rule.trigger.edge.rawValue, "modifiers": names],
+                "action": action
+            ]
+            object["name"] = rule.name
+            return object
         }
         var data = try JSONSerialization.data(withJSONObject: ["rules": objects],
                                                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -93,10 +113,14 @@ public struct Config: Equatable, Sendable {
     }
 
     private static func parseRule(_ json: Any, at path: String) throws(ConfigError) -> Rule {
-        let rule = try object(json, at: path, keys: ["trigger", "action"], required: ["trigger", "action"])
+        let rule = try object(json, at: path, keys: ["trigger", "action", "name"], required: ["trigger", "action"])
+        if let name = rule["name"], !(name is String) {
+            throw ConfigError("\(path).name: expected a string")
+        }
         return Rule(
             trigger: try parseTrigger(rule["trigger"]!, at: "\(path).trigger"),
-            action: try parseAction(rule["action"]!, at: "\(path).action")
+            action: try parseAction(rule["action"]!, at: "\(path).action"),
+            name: rule["name"] as? String
         )
     }
 

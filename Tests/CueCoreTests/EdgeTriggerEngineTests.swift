@@ -166,6 +166,21 @@ private let hdmi = Rule(trigger: Trigger(edge: .left, modifiers: .control), acti
         #expect(engine.pending == nil)
     }
 
+    @Test mutating func renamingKeepsTheDeadlineButChangingTheActionCancels() {
+        move(rightEdge, pushRight, at: 0)
+        var renamed = usbc
+        renamed.name = "Switch input"
+        engine.setRules([renamed, hdmi])
+        #expect(deadline(at: 0.149) == nil)
+        #expect(deadline(at: 0.150) == renamed)
+        move(inside, pushLeft, at: 1)
+        move(rightEdge, pushRight, at: 2)
+        #expect(engine.pending != nil)
+        renamed.action = .shell("true")
+        engine.setRules([renamed, hdmi])
+        #expect(engine.pending == nil)
+    }
+
     @Test mutating func noRulesNeverArm() {
         engine.setRules([])
         move(rightEdge, pushRight, at: 0)
