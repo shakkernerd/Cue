@@ -551,3 +551,17 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(browser.selectedRule?.name == "Local")
     #expect(try ConfigFile.read(from: file).get().rules == [rule])
 }
+
+@Test func renamingDoesNotReplaceLiveBindings() {
+    var rule = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("echo é"))
+    var original = ConfigState()
+    original.apply(.success(Config(rules: [rule])))
+    var latest = ConfigState()
+    rule.name = "Open Terminal"
+    latest.apply(.success(Config(rules: [rule])))
+    #expect(latest != original)
+    #expect(latest.hasSameBindings(as: original))
+    rule.action = .shell("echo e\u{301}")
+    latest.apply(.success(Config(rules: [rule])))
+    #expect(!latest.hasSameBindings(as: original))
+}

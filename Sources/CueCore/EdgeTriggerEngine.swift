@@ -36,15 +36,8 @@ public struct EdgeTriggerEngine: Sendable {
     }
 
     public mutating func setRules(_ rules: [Rule]) {
-        // A rename updates presentation only. Keep the original push and its deadline.
-        if let armed = pending, self.rules.elementsEqual(rules, by: {
-            $0.trigger == $1.trigger && $0.action == $1.action
-        }), let updated = rules.first(where: { $0.trigger == armed.rule.trigger }) {
-            pending?.rule = updated
-        } else {
-            pending = nil
-        }
         self.rules = rules
+        pending = nil
     }
 
     /// A pointer movement to `location` by `delta`, with `modifiers` held.
