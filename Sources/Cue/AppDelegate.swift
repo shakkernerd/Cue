@@ -280,6 +280,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let trusted = AXIsProcessTrusted()
         updateAccessibility(trusted: trusted)
+        populateMenu(menu, trusted: trusted)
+    }
+
+    func populateMenu(_ menu: NSMenu, trusted: Bool) {
         menu.removeAllItems()
 
         if trusted {

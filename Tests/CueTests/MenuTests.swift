@@ -7,9 +7,11 @@ import Testing
     _ = NSApplication.shared
     let delegate = AppDelegate()
     let menu = NSMenu()
-    delegate.menuNeedsUpdate(menu)
-    delegate.menuNeedsUpdate(menu)
+    delegate.populateMenu(menu, trusted: false)
+    #expect(menu.item(withTitle: "Allow in System Settings…") != nil)
+    delegate.populateMenu(menu, trusted: true)
     menu.update()
+    #expect(menu.item(withTitle: "Allow in System Settings…") == nil)
 
     let manage = try #require(menu.item(withTitle: "Manage Automations…"))
     let create = try #require(menu.item(withTitle: "New Automation…"))
