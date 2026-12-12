@@ -199,7 +199,7 @@ private struct RuleEditorView: View {
                     simulation.start(rule)
                 }
             }
-            .disabled(browser.selectedRule == nil || browser.conflictingRule != nil)
+            .disabled(!simulation.phase.isRunning && (browser.selectedRule == nil || browser.conflictingRule != nil))
             Button("Save") { browser.save() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut("s")
