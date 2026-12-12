@@ -69,6 +69,8 @@ struct AutomationMenu: View {
 
     var body: some View {
         Button("Rename", systemImage: "pencil") { browser.rename(rule.trigger) }
+        Button("Duplicate", systemImage: "plus.square.on.square") { browser.duplicate(rule) }
+            .disabled(!browser.canDuplicate)
     }
 }
 

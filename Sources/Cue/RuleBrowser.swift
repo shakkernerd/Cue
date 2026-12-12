@@ -222,7 +222,7 @@ final class RuleBrowser {
         case .new:
             // Saving a creation can use the last available trigger.
             guard let trigger = availableTrigger else { return }
-            startDraft(trigger)
+            startDraft(RuleDraft(trigger: trigger))
         case .quit: return
         }
         showsJSON = false
@@ -230,12 +230,31 @@ final class RuleBrowser {
 
     func newRule() { navigate(.new) }
 
-    private func startDraft(_ trigger: Trigger) {
+    var canDuplicate: Bool { !isDirty && pendingNavigation == nil && config.error == nil }
+
+    func duplicate(_ source: Rule) {
+        // A menu can outlive its row during a reload.
+        guard canDuplicate, config.rules.contains(source) else { return }
+        var copy = RuleDraft(source)
+        let titles = Set(config.rules.map { RuleDraft($0).automationTitle })
+        let stem = String(copy.automationTitle.prefix(38)) + " copy"
+        var name = stem
+        var number = 2
+        while titles.contains(name) {
+            name = "\(stem) \(number)"
+            number += 1
+        }
+        copy.name = name
+        startDraft(copy)
+        showsJSON = false
+    }
+
+    private func startDraft(_ initial: RuleDraft) {
         original = Config(rules: config.rules)
         alternateAction = nil
         isCreating = true
         isRenaming = false
-        draft = RuleDraft(trigger: trigger)
+        draft = initial
         saveError = nil
     }
 
