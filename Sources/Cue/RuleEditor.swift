@@ -7,14 +7,15 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
     private let simulation = GestureSimulation()
     let browser: RuleBrowser
 
-    init(config: ConfigState, url: URL) {
+    init(config: ConfigState, url: URL, allowAccessibility: @escaping () -> Void) {
         browser = RuleBrowser(url: url)
         browser.update(config)
         let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Cue Rules"
-        window.contentView = NSHostingView(rootView: RuleEditorView(browser: browser, simulation: simulation))
+        window.contentView = NSHostingView(rootView: RuleEditorView(
+            browser: browser, simulation: simulation, allowAccessibility: allowAccessibility))
         window.contentMinSize = NSSize(width: 580, height: 355)
         window.isReleasedWhenClosed = false
         window.center()
@@ -31,6 +32,7 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
 private struct RuleEditorView: View {
     @Bindable var browser: RuleBrowser
     let simulation: GestureSimulation
+    let allowAccessibility: () -> Void
     @State private var showsJSON = false
 
     var body: some View {
@@ -55,6 +57,25 @@ private struct RuleEditorView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+            }
+            if browser.showsAccessNotice {
+                GroupBox {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Allow Accessibility so Cue can detect gestures.")
+                            Text("Turn on Cue in Privacy & Security → Accessibility.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: 230, alignment: .leading)
+                        Spacer()
+                        Button("Open System Settings…", action: allowAccessibility)
+                            .fixedSize()
+                            .accessibilityHint("Opens Accessibility settings for Cue.")
+                    }
+                    .padding(6)
+                }
             }
             if showsJSON {
                 CandidateJSONView(candidate: browser.candidate)

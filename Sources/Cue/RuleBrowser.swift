@@ -52,6 +52,9 @@ final class RuleBrowser {
         self.url = url
     }
 
+    var accessibilityAllowed = false
+    var showsAccessNotice: Bool { !accessibilityAllowed && !isDirty && !config.rules.isEmpty }
+
     var listedRules: [Rule] { original?.rules ?? config.rules }
     var isDirty: Bool { draft != nil }
     var hasExternalChanges: Bool { original.map { $0.rules != config.rules } ?? false }
