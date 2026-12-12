@@ -11,12 +11,14 @@ public enum ConfigFile {
     public static let initialContents = "{\n  \"rules\": []\n}\n"
 
     /// Creates the config with no rules when nothing exists at `url`; an existing file is left untouched.
-    public static func createIfMissing(at url: URL) throws(ConfigError) {
+    @discardableResult
+    public static func createIfMissing(at url: URL) throws(ConfigError) -> Bool {
         let manager = FileManager.default
-        guard !manager.fileExists(atPath: url.path(percentEncoded: false)) else { return }
+        guard !manager.fileExists(atPath: url.path(percentEncoded: false)) else { return false }
         do {
             try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(initialContents.utf8).write(to: url, options: .withoutOverwriting)
+            return true
         } catch {
             throw ConfigError("cannot create \(url.path(percentEncoded: false)): \(error.localizedDescription)")
         }
@@ -51,12 +53,17 @@ public enum ConfigFile {
 
     /// Reads and validates the config at `url`, first creating it with no rules when it does not exist.
     public static func load(from url: URL) -> Result<Config, ConfigError> {
+        loadForLaunch(from: url).result
+    }
+
+    /// Only the process that wrote the initial file can offer first-run setup.
+    package static func loadForLaunch(from url: URL) -> (result: Result<Config, ConfigError>, created: Bool) {
         do {
-            try createIfMissing(at: url)
+            let created = try createIfMissing(at: url)
+            return (read(from: url), created)
         } catch {
-            return .failure(error)
+            return (.failure(error), false)
         }
-        return read(from: url)
     }
 
     /// Reads and validates the config at `url`. A missing file is an error: when it was deleted while Cue runs, the

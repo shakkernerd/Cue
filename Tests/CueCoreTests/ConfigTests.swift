@@ -172,7 +172,12 @@ import Testing
     @Test func createsAnEmptyConfigWhenMissing() throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent().deletingLastPathComponent()) }
-        let config = try ConfigFile.load(from: url).get()
+        let first = ConfigFile.loadForLaunch(from: url)
+        #expect(first.created)
+        let config = try first.result.get()
+        let next = ConfigFile.loadForLaunch(from: url)
+        #expect(!next.created)
+        #expect(try next.result.get() == config)
         #expect(config.rules.isEmpty)
         #expect(try String(contentsOf: url, encoding: .utf8) == ConfigFile.initialContents)
     }
@@ -183,7 +188,9 @@ import Testing
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let broken = "{ not json"
         try Data(broken.utf8).write(to: url)
-        guard case .failure(let error) = ConfigFile.load(from: url) else {
+        let launch = ConfigFile.loadForLaunch(from: url)
+        #expect(!launch.created)
+        guard case .failure(let error) = launch.result else {
             Issue.record("expected a failure")
             return
         }

@@ -20,7 +20,9 @@ cp -R build/Cue.app /Applications/
 open /Applications/Cue.app
 ```
 
-Cue appears in the menu bar (no Dock icon).
+Cue appears in the menu bar (no Dock icon). When Cue creates its config file, it opens the editor. Choose **Use example** for a Control + right edge draft that opens Terminal with `open -a Terminal`, or **Start from scratch** for a blank action. **Try gesture** previews the example without opening Terminal. **Cancel** leaves the file empty so you can try again.
+
+If the file already exists, Cue starts in the menu bar, even with no rules. Choose **Edit Rules…** to return to the editor.
 
 The script signs with the first Apple Development certificate in your keychain. Set `CUE_SIGN_IDENTITY` to a different codesign identity (name or SHA-1 hash), or to `-` for ad-hoc signing. Without a certificate it signs ad-hoc and prints a warning. macOS ties the Accessibility permission to the signature, so an ad-hoc build loses it on every rebuild.
 

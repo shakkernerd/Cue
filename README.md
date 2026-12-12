@@ -24,8 +24,8 @@ open /Applications/Cue.app
 
 ## Open Terminal from the right edge
 
-1. Click Cue in the menu bar. Choose **Edit Rules…**, then **New rule**.
-2. Keep **Right** and **Control** selected. Choose **Shell command** and enter `open -a Terminal`.
+1. On first launch, choose **Use example**. To return, choose **Edit Rules…** in the Cue menu.
+2. Check that the draft shows **Right**, **Control** and `open -a Terminal`.
 3. Choose **Try gesture** to preview without running the command, then **Save rule**.
 4. If prompted in the editor, choose **Open System Settings…** and turn on **Cue** under **Privacy & Security → Accessibility**.
 

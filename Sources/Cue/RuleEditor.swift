@@ -7,8 +7,9 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
     private let simulation = GestureSimulation()
     let browser: RuleBrowser
 
-    init(config: ConfigState, url: URL, allowAccessibility: @escaping () -> Void) {
-        browser = RuleBrowser(url: url)
+    init(config: ConfigState, url: URL, emptyState: RuleBrowser.EmptyState = .empty,
+         allowAccessibility: @escaping () -> Void) {
+        browser = RuleBrowser(url: url, emptyState: emptyState)
         browser.update(config)
         let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -36,6 +37,14 @@ private struct RuleEditorView: View {
     @State private var showsJSON = false
 
     var body: some View {
+        if browser.selectedDraft == nil && browser.config.error == nil {
+            AutomationWelcome(browser: browser)
+        } else {
+            editor
+        }
+    }
+
+    private var editor: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text(browser.isCreating ? "New rule" : "Edge rule").font(.title.bold())
@@ -104,11 +113,7 @@ private struct RuleEditorView: View {
                     }
                 }
             } else {
-                ContentUnavailableView {
-                    Label("No active rules", systemImage: "display")
-                } actions: {
-                    newRuleButton
-                }
+                ContentUnavailableView("Unable to load automations", systemImage: "exclamationmark.triangle")
             }
 
             if browser.selectedDraft != nil {
@@ -171,6 +176,49 @@ private struct RuleEditorView: View {
         }
         .disabled(browser.config.error != nil || full)
         .help(full ? "All edge and modifier combinations are in use." : "Create a rule")
+    }
+}
+
+private struct AutomationWelcome: View {
+    let browser: RuleBrowser
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                EdgeDiagram(edge: .right, phase: .idle)
+                    .frame(width: 180)
+                    .accessibilityHidden(true)
+                Text(browser.emptyState.rawValue)
+                    .font(.title.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text("Choose what happens when you push the pointer against an edge of your screen.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 340)
+                GroupBox {
+                    HStack(spacing: 10) {
+                        Image(systemName: "terminal.fill")
+                            .font(.title)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Open Terminal").fontWeight(.semibold)
+                            Text("Control + right edge").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Use example", action: browser.useTerminalExample)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityHint("Creates an unsaved draft. Try gesture skips the command.")
+                    }
+                    .padding(6)
+                }
+                .frame(maxWidth: 355)
+                Button("Start from scratch", action: browser.newRule)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center)
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
