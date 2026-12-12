@@ -50,6 +50,7 @@ private struct RuleEditorView: View {
             set: { _ in } // Each button resolves and clears the pending request.
         )) {
             Button("Save") { resolve(.save) }
+                .disabled(browser.conflictingRule != nil)
             Button("Discard", role: .destructive) { resolve(.discard) }
             Button("Keep Editing", role: .cancel) { resolve(.keepEditing) }
         } message: {
@@ -198,15 +199,27 @@ private struct RuleEditorView: View {
                     simulation.start(rule)
                 }
             }
-            .disabled(browser.selectedRule == nil)
+            .disabled(!simulation.phase.isRunning && (browser.selectedRule == nil || browser.conflictingRule != nil))
             Button("Save") { browser.save() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut("s")
-                .disabled(!browser.isDirty || browser.selectedRule == nil || browser.hasExternalChanges || browser.config.error != nil)
+                .disabled(!browser.isDirty || browser.selectedRule == nil || browser.conflictingRule != nil
+                          || browser.hasExternalChanges || browser.config.error != nil)
         }
     }
 
     @ViewBuilder private var feedback: some View {
+        if let conflict = browser.conflictingRule {
+            HStack {
+                let message = "Already used by “\(RuleDraft(conflict).automationTitle)”."
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+                    .help(message)
+                Button("View automation") { browser.navigate(.saved(conflict.trigger)) }
+                    .fixedSize()
+            }
+        }
         if browser.hasExternalChanges {
             HStack {
                 Label("The config changed on disk.", systemImage: "exclamationmark.triangle")

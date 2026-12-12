@@ -105,6 +105,12 @@ final class RuleBrowser {
     var selectedDraft: RuleDraft? { draft ?? originalRule.map(RuleDraft.init) }
     var selectedRule: Rule? { selectedDraft?.rule }
 
+    // The sidebar keeps the draft’s snapshot, but the current file owns trigger reservations.
+    var conflictingRule: Rule? {
+        guard let trigger = draft?.trigger, isCreating || trigger != selection else { return nil }
+        return config.rules.first { $0.trigger == trigger }
+    }
+
     var candidate: Config? {
         var rules = listedRules
         if let draft {
@@ -169,7 +175,8 @@ final class RuleBrowser {
         switch destination {
         case .saved(let trigger, _):
             guard sidebarSelection != .saved(trigger),
-                  listedRules.contains(where: { $0.trigger == trigger }) else { return }
+                  listedRules.contains(where: { $0.trigger == trigger })
+                    || conflictingRule?.trigger == trigger else { return }
         case .new:
             guard config.error == nil, availableTrigger != nil else { return }
         case .quit:
