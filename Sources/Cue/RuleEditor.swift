@@ -39,6 +39,7 @@ private struct RuleEditorView: View {
         Group {
             if browser.emptyState == .welcome && browser.selectedDraft == nil {
                 AutomationWelcome(browser: browser)
+                    .onAppear { showsJSON = false }
             } else {
                 editor
             }
@@ -187,42 +188,49 @@ private struct AutomationWelcome: View {
     let browser: RuleBrowser
 
     var body: some View {
-        ScrollView {
+        ViewThatFits(in: .vertical) {
             VStack(spacing: 14) {
                 EdgeDiagram(edge: .right, phase: .idle)
                     .frame(width: 180)
                     .accessibilityHidden(true)
-                Text(browser.emptyState.rawValue)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Text("Choose what happens when you push the pointer against an edge of your screen.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 340)
-                GroupBox {
-                    HStack(spacing: 10) {
-                        Image(systemName: "terminal.fill")
-                            .font(.title)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Open Terminal").fontWeight(.semibold)
-                            Text("Control + right edge").foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Use example", action: browser.useTerminalExample)
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityHint("Creates an unsaved draft. Try gesture skips the command.")
-                    }
-                    .padding(6)
-                }
-                .frame(maxWidth: 355)
-                Button("Start from scratch", action: browser.newRule)
+                choices
             }
-            .padding(16)
-            .frame(maxWidth: .infinity)
+            choices
+            ScrollView { choices }
         }
-        .defaultScrollAnchor(.center)
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var choices: some View {
+        VStack(spacing: 14) {
+            Text(browser.emptyState.rawValue)
+                .font(.title.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text("Choose what happens when you push the pointer against an edge of your screen.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 340)
+            GroupBox {
+                HStack(spacing: 10) {
+                    Image(systemName: "terminal.fill")
+                        .font(.title)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Open Terminal").fontWeight(.semibold)
+                        Text("Control + right edge").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Use example", action: browser.useTerminalExample)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityHint("Creates an unsaved draft. Try gesture skips the command.")
+                }
+                .padding(6)
+            }
+            .frame(maxWidth: 355)
+            Button("Start from scratch", action: browser.newRule)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
