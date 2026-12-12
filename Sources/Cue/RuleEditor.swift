@@ -11,10 +11,10 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
          allowAccessibility: @escaping () -> Void) {
         browser = RuleBrowser(url: url, emptyState: emptyState)
         browser.update(config)
-        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 540),
+        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 570),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "Cue Rules"
+        window.title = "Cue"
         window.contentView = NSHostingView(rootView: RuleEditorView(
             browser: browser, simulation: simulation, allowAccessibility: allowAccessibility))
         window.isReleasedWhenClosed = false
@@ -30,7 +30,7 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
 }
 
 private struct RuleEditorView: View {
-    @Bindable var browser: RuleBrowser
+    let browser: RuleBrowser
     let simulation: GestureSimulation
     let allowAccessibility: () -> Void
     @State private var showsJSON = false
@@ -44,126 +44,133 @@ private struct RuleEditorView: View {
                 editor
             }
         }
-        .frame(minWidth: 580, minHeight: 355)
+        .frame(minWidth: 740, minHeight: 390)
         .onChange(of: browser.selectedDraft) { simulation.stop() }
         .onChange(of: browser.isDirty) { simulation.stop() }
     }
 
     private var editor: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(browser.isCreating ? "New rule" : "Edge rule").font(.title.bold())
-                Spacer()
-                if !browser.isCreating && browser.listedRules.count > 1 {
-                    Picker("Rule", selection: $browser.selection) {
-                        ForEach(browser.listedRules, id: \.trigger) { rule in
-                            Text("\(rule.trigger.edge.rawValue.capitalized) · \(rule.trigger.modifiers.description)")
-                                .tag(Optional(rule.trigger))
-                        }
-                    }
-                    .fixedSize()
-                    .disabled(browser.isDirty)
-                }
-                Picker("Rule view", selection: $showsJSON) {
-                    Text("Editor").tag(false)
-                    Text("JSON").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-            if browser.showsAccessNotice {
-                GroupBox {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Allow Accessibility so Cue can detect gestures.")
-                            Text("Turn on Cue in Privacy & Security → Accessibility.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: 230, alignment: .leading)
-                        Spacer()
-                        Button("Open System Settings…", action: allowAccessibility)
-                            .fixedSize()
-                            .accessibilityHint("Opens Accessibility settings for Cue.")
-                    }
-                    .padding(6)
-                }
-            }
-            if showsJSON {
-                CandidateJSONView(candidate: browser.candidate)
-            } else if let rule = browser.selectedDraft {
-                ScrollView {
-                    VStack(spacing: 16) {
-                        TriggerControls(browser: browser, trigger: rule.trigger, phase: simulation.phase)
-                        ActionControls(browser: browser, draft: rule)
-                    }
-                }
-            } else if browser.config.error == nil {
-                AutomationWelcome(browser: browser)
-            } else {
-                ContentUnavailableView("Unable to load automations", systemImage: "exclamationmark.triangle")
-            }
-
-            if browser.selectedDraft != nil {
-                Divider()
+        HStack(spacing: 0) {
+            AutomationSidebar(browser: browser) { showsJSON = false }
+            Divider()
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(browser.isDirty ? "Unsaved changes" : "Saved")
-                        .foregroundStyle(.secondary)
+                    Text(title)
+                        .font(.title2.bold())
+                        .lineLimit(1)
+                        .help(title)
                     Spacer()
-                    if browser.isDirty {
-                        Button(browser.isCreating ? "Cancel" : "Discard changes") { browser.discard() }
-                    } else {
-                        newRuleButton
+                    Picker("View", selection: $showsJSON) {
+                        Text("Editor").tag(false)
+                        Text("JSON").tag(true)
                     }
-                    Button(simulation.phase.isRunning ? "Cancel gesture" : "Try gesture") {
-                        if simulation.phase.isRunning {
-                            simulation.stop(showCancellation: true)
-                        } else if let rule = browser.selectedRule {
-                            showsJSON = false
-                            simulation.start(rule)
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                if browser.showsAccessNotice {
+                    GroupBox {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Allow Accessibility so Cue can detect gestures.")
+                                Text("Turn on Cue in Privacy & Security → Accessibility.")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: 230, alignment: .leading)
+                            Spacer()
+                            Button("Open System Settings…", action: allowAccessibility)
+                                .fixedSize()
+                                .accessibilityHint("Opens Accessibility settings for Cue.")
+                        }
+                        .padding(6)
+                    }
+                }
+                if showsJSON {
+                    CandidateJSONView(candidate: browser.candidate)
+                } else if let rule = browser.selectedDraft {
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(spacing: 12) {
+                                TriggerControls(browser: browser, trigger: rule.trigger, phase: simulation.phase)
+                                ActionControls(browser: browser, draft: rule)
+                            }
+                            .padding(4)
+                            .id("controls")
+                        }
+                        .onChange(of: simulation.phase) {
+                            if simulation.phase == .starting { scroll.scrollTo("controls", anchor: .top) }
                         }
                     }
-                    .disabled(browser.selectedRule == nil)
-                    Button("Save rule") { browser.save() }
-                        .buttonStyle(.borderedProminent)
-                        .keyboardShortcut("s")
-                        .disabled(!browser.isDirty || browser.selectedRule == nil || browser.hasExternalChanges || browser.config.error != nil)
+                } else if browser.config.error == nil {
+                    AutomationWelcome(browser: browser)
+                } else {
+                    ContentUnavailableView("Unable to load automations", systemImage: "exclamationmark.triangle",
+                                           description: Text("Choose Open Config in the Cue menu to fix the configuration."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                feedback
+                Divider()
+                footer
             }
-            if browser.hasExternalChanges {
-                HStack {
-                    Label("The config changed on disk.", systemImage: "exclamationmark.triangle")
-                    if browser.canReapply {
-                        Button("Apply draft to latest rules") { browser.reapply() }
-                    } else {
-                        Text("Discard the draft to load the latest rules.")
-                    }
-                }
-            }
-            if let error = browser.config.error?.description ?? browser.saveError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .help(error)
-            }
+            .padding(16)
         }
         .onChange(of: showsJSON) {
             if showsJSON { simulation.stop() }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private var newRuleButton: some View {
-        let full = browser.availableTrigger == nil
-        return Button("New rule") {
-            browser.newRule()
-            showsJSON = false
+    private var title: String {
+        if showsJSON { return "Configuration" }
+        if browser.isCreating { return "New automation" }
+        return browser.selectedDraft?.automationTitle ?? "Editor"
+    }
+
+    private var footer: some View {
+        HStack {
+            if browser.selectedDraft != nil {
+                Text(browser.isDirty ? "Draft" : "Saved")
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if browser.isDirty {
+                Button(browser.isCreating ? "Cancel" : "Discard") { browser.discard() }
+            }
+            Button(simulation.phase.isRunning ? "Cancel gesture" : "Try gesture") {
+                if simulation.phase.isRunning {
+                    simulation.stop(showCancellation: true)
+                } else if let rule = browser.selectedRule {
+                    showsJSON = false
+                    simulation.start(rule)
+                }
+            }
+            .disabled(browser.selectedRule == nil)
+            Button("Save") { browser.save() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut("s")
+                .disabled(!browser.isDirty || browser.selectedRule == nil || browser.hasExternalChanges || browser.config.error != nil)
         }
-        .disabled(browser.config.error != nil || full)
-        .help(full ? "All edge and modifier combinations are in use." : "Create a rule")
+    }
+
+    @ViewBuilder private var feedback: some View {
+        if browser.hasExternalChanges {
+            HStack {
+                Label("The config changed on disk.", systemImage: "exclamationmark.triangle")
+                if browser.canReapply {
+                    Button("Apply draft to latest automations") { browser.reapply() }
+                } else {
+                    Text("Discard the draft to load the latest automations.")
+                }
+            }
+        }
+        if let error = browser.config.error?.description ?? browser.saveError {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .textSelection(.enabled)
+                .help(error)
+        }
     }
 }
 
@@ -279,7 +286,7 @@ private struct CandidateJSONView: View {
             }
             .background(.background, in: RoundedRectangle(cornerRadius: 8))
         } else {
-            ContentUnavailableView("Couldn’t encode the rules", systemImage: "exclamationmark.triangle")
+            ContentUnavailableView("Couldn’t encode the automations", systemImage: "exclamationmark.triangle")
         }
     }
 }

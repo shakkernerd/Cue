@@ -32,6 +32,11 @@ struct RuleDraft: Equatable {
     }
 }
 
+enum AutomationSelection: Hashable {
+    case saved(Trigger)
+    case draft
+}
+
 /// A draft holds the exact rules it started from. Watcher updates continue to describe the live file.
 @MainActor @Observable
 final class RuleBrowser {
@@ -64,6 +69,16 @@ final class RuleBrowser {
     var showsAccessNotice: Bool { !accessibilityAllowed && !isDirty && !config.rules.isEmpty }
 
     var listedRules: [Rule] { original?.rules ?? config.rules }
+    // A new draft may have the same trigger as a saved row. Keep the saved selection for Cancel.
+    var sidebarSelection: AutomationSelection? {
+        get { isCreating ? .draft : selection.map(AutomationSelection.saved) }
+        set {
+            guard !isDirty, case .saved(let trigger) = newValue,
+                  listedRules.contains(where: { $0.trigger == trigger }) else { return }
+            selection = trigger
+        }
+    }
+
     var isDirty: Bool { draft != nil }
     var hasExternalChanges: Bool { original.map { $0.rules != config.rules } ?? false }
 

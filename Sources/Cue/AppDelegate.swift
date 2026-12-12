@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let count = config.rules.count
-        menu.addItem(Self.info(count == 0 ? "No rules" : count == 1 ? "1 rule" : "\(count) rules"))
+        menu.addItem(Self.info(count == 0 ? "No automations" : count == 1 ? "1 automation" : "\(count) automations"))
         if let error = config.error {
             let item = Self.info("Config error: \(error.description)")
             item.toolTip = error.description
@@ -279,7 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        menu.addItem(Self.action("Edit Rules…", #selector(editRules), target: self))
+        menu.addItem(Self.action("Manage Automations…", #selector(editRules), target: self))
         let paused = watcher.isPaused
         let title = paused ? "Resume Cue" : "Pause Cue"
         let pause = trusted && (paused || count > 0)
