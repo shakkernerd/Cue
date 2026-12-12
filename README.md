@@ -4,7 +4,7 @@ Cue is a macOS menu bar app that turns screen edges into shortcuts. Push your po
 
 The automation below opens Terminal when you hold **Control** and push against the **right edge**.
 
-![Cue Rules showing Control and the right edge mapped to the shell command open -a Terminal](docs/terminal.png)
+![Cue watching three automations with Control and the right edge mapped to the shell command open -a Terminal](docs/terminal.png)
 
 **More automations you can set up**
 
@@ -29,7 +29,7 @@ open /Applications/Cue.app
 3. Choose **Try gesture** to preview without running the command, then **Save**.
 4. If prompted in the editor, choose **Open System Settings…** and turn on **Cue** under **Privacy & Security → Accessibility**.
 
-Pause at the edge for 150 ms with only Control held. Move away before pushing again.
+When Cue says **Watching**, hold only Control, push against the right edge and rest there for 150 ms. Move away before pushing again.
 
 ## Why I built Cue
 

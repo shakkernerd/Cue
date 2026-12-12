@@ -403,11 +403,24 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
 }
 
 @MainActor
+private func observeDeniedAccess(_ browser: RuleBrowser) {
+    let watcher = EdgeWatcher(rules: [], environment: .init(
+        layout: { DisplayLayout(frames: []) }, currentInput: { (.zero, []) }), fire: { _ in })
+    browser.onWriteResult = { [weak browser] result in
+        guard case .success(let saved) = result else { return }
+        watcher.setRules(saved.rules)
+        browser?.watchingStatus = WatchingStatus(saved: saved.rules.count, enabled: watcher.enabledCount,
+                                                paused: watcher.isPaused, trusted: false, running: false)
+    }
+}
+
+@MainActor
 @Test func accessNoticeFollowsSavedRulesAndPermissionWithoutBlockingEdits() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
     try ConfigFile.createIfMissing(at: file)
     let browser = RuleBrowser(url: file)
+    observeDeniedAccess(browser)
     #expect(!browser.showsAccessNotice)
     browser.newRule()
     browser.edit { $0.action = .shell("open -a Terminal") }
@@ -425,11 +438,12 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     #expect(!browser.showsAccessNotice)
     browser.setEnabled(true, for: trigger)
     #expect(browser.showsAccessNotice)
-    browser.accessibilityAllowed = true
+    browser.watchingStatus = .watching(1)
     #expect(!browser.showsAccessNotice)
-    browser.accessibilityAllowed = false
+    browser.watchingStatus = .needsAccess
     #expect(browser.showsAccessNotice)
     browser.update(ConfigState())
+    browser.watchingStatus = .empty
     #expect(!browser.showsAccessNotice)
 }
 
@@ -441,6 +455,7 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     var state = ConfigState()
     state.apply(ConfigFile.load(from: file))
     let browser = RuleBrowser(url: file, emptyState: .welcome)
+    observeDeniedAccess(browser)
     browser.update(state)
     browser.useTerminalExample()
     let example = Rule(trigger: Trigger(edge: .right, modifiers: .control), action: .shell("open -a Terminal"),

@@ -88,8 +88,8 @@ final class RuleBrowser {
         self.emptyState = emptyState
     }
 
-    var accessibilityAllowed = false
-    var showsAccessNotice: Bool { !accessibilityAllowed && !isDirty && config.rules.contains(where: \.enabled) }
+    var watchingStatus = WatchingStatus.empty
+    var showsAccessNotice: Bool { watchingStatus == .needsAccess && !isDirty }
 
     var listedRules: [Rule] { original?.rules ?? config.rules }
     // A new draft may have the same trigger as a saved row. Keep the saved selection for Cancel.

@@ -12,22 +12,33 @@ final class EventTap {
         self.onMove = onMove
     }
 
-    var isRunning: Bool { port != nil }
+    var isRunning: Bool {
+        guard let port else { return false }
+        return CFMachPortIsValid(port) && CGEvent.tapIsEnabled(tap: port)
+    }
 
     /// Starts the tap on the main run loop. Returns false when macOS refuses it (no Accessibility permission).
     func start() -> Bool {
-        if port != nil { return true }
+        if isRunning { return true }
+        stop()
         let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask,
             callback: eventTapCallback, userInfo: Unmanaged.passUnretained(self).toOpaque())
         else { return false }
-        let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+        guard let source = CFMachPortCreateRunLoopSource(nil, port, 0) else {
+            CFMachPortInvalidate(port)
+            return false
+        }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
         self.port = port
         self.source = source
+        guard isRunning else {
+            stop()
+            return false
+        }
         return true
     }
 

@@ -37,7 +37,17 @@ swift test
 
 You can edit, use **Try gesture** and save without granting access. Cue needs Accessibility to detect real gestures and post keystrokes. After saving your first rule, choose **Open System Settings…** in the editor and turn on **Cue** under **Privacy & Security → Accessibility**.
 
-If you skip this step or already have rules, use **Allow in System Settings…** in the Cue menu or reopen the editor. Only these buttons request permission. Cue checks again every second while waiting to activate saved rules and starts watching once allowed. If the menu says watching failed to start, access is already on and Cue will retry automatically.
+If you skip this step or already have rules, use **Allow in System Settings…** in the Cue menu or reopen the editor. Only these buttons request permission. Cue checks again every second while waiting for access to activate enabled automations.
+
+## Watching status
+
+Open the status in the editor title bar or click Cue in the menu bar. **Watching · 2** means two automations can fire. The menu shows both active and saved counts. An invalid edit leaves the last working automations in force and shows a config error until you repair the file.
+
+- **Getting started** appears on first launch. **No automations** means the saved list is empty. Use the example or create an automation from scratch.
+- **All off** means every saved automation is disabled. Turn one on in the sidebar.
+- **Paused** suspends all automations until you choose **Resume Cue** or quit.
+- **Needs access** means an enabled automation is waiting for [Accessibility](#allow-accessibility).
+- **Watching failed** means access is allowed but Cue couldn’t start listening. Cue retries automatically. Choose **Retry Watching** to try again immediately.
 
 ## Launch at login
 
@@ -183,7 +193,7 @@ Cue runs the command with your login shell, the shell set for your user account 
 
 ## Troubleshooting
 
-- **Nothing happens.** Check [Accessibility](#allow-accessibility) and the automation count in the menu. Check the [edge and modifiers](#how-a-trigger-fires), especially on a second display. **Try gesture** only simulates the rule.
+- **Nothing happens.** Check [watching status](#watching-status) in the menu. Check the [edge and modifiers](#how-a-trigger-fires), especially on a second display. **Try gesture** only simulates the rule.
 - **A shortcut does something unexpected.** Check the active app, your macOS shortcut settings and the [keyboard layout](#keys).
 - **A command works in Terminal only.** Use an absolute path to the executable and redirect output to a file. Check which [shell startup files](#shell-commands) set your PATH.
 

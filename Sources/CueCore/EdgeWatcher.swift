@@ -45,6 +45,8 @@ public final class EdgeWatcher {
 
     public var pending: EdgeTriggerEngine.Pending? { engine.pending }
 
+    package var enabledCount: Int { engine.rules.count }
+
     /// Pause belongs to this live watcher, independent of the loaded rules and the event tap.
     package var isPaused: Bool {
         get { engine.isPaused }
