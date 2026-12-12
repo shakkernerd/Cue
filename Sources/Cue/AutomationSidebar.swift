@@ -58,7 +58,8 @@ private struct AutomationRow: View {
 }
 
 struct AutomationSidebar: View {
-    @Bindable var browser: RuleBrowser
+    let browser: RuleBrowser
+    let onNavigate: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -67,7 +68,14 @@ struct AutomationSidebar: View {
                 .foregroundStyle(.secondary)
                 .padding([.horizontal, .top], 16)
             ScrollViewReader { scroll in
-                List(selection: $browser.sidebarSelection) {
+                List(selection: Binding(
+                    get: { browser.sidebarSelection },
+                    set: { selection in
+                        guard let selection, selection != browser.sidebarSelection else { return }
+                        browser.sidebarSelection = selection
+                        if browser.sidebarSelection == selection { onNavigate() }
+                    }
+                )) {
                     ForEach(browser.listedRules, id: \.trigger) { rule in
                         AutomationRow(rule: RuleDraft(rule), isDraft: false)
                             .tag(AutomationSelection.saved(rule.trigger))
@@ -96,6 +104,7 @@ struct AutomationSidebar: View {
             let full = browser.availableTrigger == nil
             Button {
                 browser.newRule()
+                onNavigate()
             } label: {
                 Label("New automation", systemImage: "plus")
                     .frame(maxWidth: .infinity)

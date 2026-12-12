@@ -51,7 +51,7 @@ private struct RuleEditorView: View {
 
     private var editor: some View {
         HStack(spacing: 0) {
-            AutomationSidebar(browser: browser)
+            AutomationSidebar(browser: browser) { showsJSON = false }
             Divider()
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -119,7 +119,6 @@ private struct RuleEditorView: View {
         .onChange(of: showsJSON) {
             if showsJSON { simulation.stop() }
         }
-        .onChange(of: browser.sidebarSelection) { showsJSON = false }
     }
 
     private var title: String {
