@@ -66,7 +66,7 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 ## Configure
 
-Choose **Edit Rules…** in the Cue menu and select a rule. Changing **Screen edge** updates the diagram. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save rule** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard changes** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
+Choose **Edit Rules…** in the Cue menu and select a rule. Click an arrow on the illustrated display to choose an edge. With an edge button focused, use the arrow keys to change the selection or press Space to choose that button. Under **Hold exactly**, select the combination of Control, Option, Shift and Command the gesture requires. Clear all four for a gesture with no modifiers. **Save rule** checks the whole config, including duplicate triggers, and writes the change in place in the rule list. Saving formats the JSON with canonical modifier names and order. **Discard changes** returns to the saved rule. Closing the window keeps an unsaved draft while Cue remains open.
 
 ### Creating a rule
 

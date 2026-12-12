@@ -10,7 +10,7 @@ final class RuleEditorWindow: NSWindowController, NSWindowDelegate {
     init(config: ConfigState, url: URL, allowAccessibility: @escaping () -> Void) {
         browser = RuleBrowser(url: url)
         browser.update(config)
-        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 390),
+        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 540),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Cue Rules"
@@ -81,26 +81,9 @@ private struct RuleEditorView: View {
                 CandidateJSONView(candidate: browser.candidate)
             } else if let rule = browser.selectedDraft {
                 ScrollView {
-                    HStack(alignment: .top, spacing: 24) {
-                        EdgeDiagram(edge: rule.trigger.edge, phase: simulation.phase)
-                            .frame(maxWidth: 300)
-                        VStack(alignment: .leading, spacing: 16) {
-                            GroupBox("Trigger") {
-                                VStack(spacing: 8) {
-                                    Picker("Screen edge", selection: Binding(
-                                        get: { rule.trigger.edge },
-                                        set: { edge in browser.edit { $0.trigger.edge = edge } }
-                                    )) {
-                                        ForEach(Edge.allCases, id: \.self) { edge in
-                                            Text(edge.rawValue.capitalized).tag(edge)
-                                        }
-                                    }
-                                    Divider()
-                                    ModifierControls(browser: browser)
-                                }.padding(6)
-                            }
-                            ActionControls(browser: browser, draft: rule)
-                        }.frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        TriggerControls(browser: browser, trigger: rule.trigger, phase: simulation.phase)
+                        ActionControls(browser: browser, draft: rule)
                     }
                 }
             } else {
@@ -217,43 +200,6 @@ struct ActionControls: View {
     private var shortcut: KeySpec? {
         if case .keys(let keys) = draft.action { return keys }
         return nil
-    }
-}
-
-private struct ModifierControls: View {
-    let browser: RuleBrowser
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Hold exactly")
-            ViewThatFits(in: .horizontal) {
-                buttons(compact: false)
-                buttons(compact: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func buttons(compact: Bool) -> some View {
-        HStack(spacing: 4) {
-            button(.control, symbol: "⌃", compact: compact)
-            button(.option, symbol: "⌥", compact: compact)
-            button(.shift, symbol: "⇧", compact: compact)
-            button(.command, symbol: "⌘", compact: compact)
-        }
-        .toggleStyle(.button)
-        .controlSize(.small)
-        .fixedSize()
-    }
-
-    private func button(_ modifier: Modifiers, symbol: String, compact: Bool) -> some View {
-        let name = modifier.description.capitalized
-        return Toggle(compact ? symbol : "\(symbol) \(name)", isOn: Binding(
-            get: { browser.selectedDraft?.trigger.modifiers.contains(modifier) == true },
-            set: { browser.setModifier(modifier, enabled: $0) }
-        ))
-        .accessibilityLabel(name)
-        .help(name)
     }
 }
 
