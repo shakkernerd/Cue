@@ -127,6 +127,16 @@ private struct RuleEditorView: View {
             }
             .padding(16)
         }
+        .alert("Delete “\(browser.deletionTarget.map { RuleDraft($0).automationTitle } ?? "")”?", isPresented: Binding(
+            get: { browser.deletionTarget != nil },
+            set: { if !$0 { browser.deletionTarget = nil } }
+        ), presenting: browser.deletionTarget) { target in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { browser.delete(target) }
+        } message: { target in
+            Text("\(target.trigger.gestureLabel) will be available for another automation.")
+        }
+        .onChange(of: browser.deletionTarget) { simulation.stop() }
         .onChange(of: browser.showsJSON) {
             if browser.showsJSON {
                 browser.isRenaming = false
@@ -165,6 +175,7 @@ private struct RuleEditorView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityLabel("Automation options")
                 .help("Automation options")
             }
         }

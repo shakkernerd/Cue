@@ -855,3 +855,101 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
     browser.duplicate(previous)
     #expect(!browser.isDirty)
 }
+
+@MainActor
+@Test func deletingSavedAutomationsKeepsOrderAndRevokesPendingGestures() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let left = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("  printf 'e\u{301}'\n"))
+    let right = Rule(trigger: .init(edge: .right, modifiers: .control), action: .shell("true"))
+    let top = Rule(trigger: .init(edge: .top, modifiers: []), action: .keys(try .parse("f20")), name: "Top shortcut", enabled: false)
+    let bottom = Rule(trigger: .init(edge: .bottom, modifiers: []), action: .shell("true"))
+    let initial = Config(rules: [left, right, top, bottom])
+    try initial.encoded().write(to: file)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    var state = ConfigState()
+    state.apply(.success(initial))
+    let browser = RuleBrowser(url: file)
+    browser.update(state)
+    let edge = CGPoint(x: 99, y: 50)
+    let watcher = EdgeWatcher(
+        rules: initial.rules, environment: .init(
+            layout: { DisplayLayout(frames: [CGRect(x: 0, y: 0, width: 100, height: 100)]) },
+            currentInput: { (edge, .control) }
+        ), fire: { _ in Issue.record("Deleted rule fired") })
+    browser.onWriteResult = { result in
+        if case .success(let config) = result { watcher.setRules(config.rules) }
+    }
+    watcher.pointerMoved(to: edge, delta: .init(dx: 4, dy: 0), modifiers: .control)
+    #expect(watcher.pending?.rule == right)
+    browser.delete(right) // Context menu on an unselected row.
+    #expect(watcher.pending == nil)
+    #expect(browser.selectedRule == left)
+    #expect(try ConfigFile.read(from: file).get().rules == [left, top, bottom])
+    browser.selection = top.trigger
+    browser.delete(top)
+    #expect(browser.selectedRule == bottom)
+    browser.delete(bottom)
+    #expect(browser.selectedRule == left)
+    browser.showsJSON = true
+    browser.delete(left)
+    #expect(!browser.showsJSON)
+    #expect(browser.sidebarSelection == nil)
+    #expect(try ConfigFile.read(from: file).get().rules.isEmpty)
+    #expect(browser.emptyState == .empty && !browser.showsAccessNotice)
+    #expect(!ConfigFile.loadForLaunch(from: file).created)
+    #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
+    browser.newRule()
+    #expect(browser.isCreating)
+}
+
+@MainActor
+@Test func deletionRejectsDraftsStaleTargetsAndUnwritableFiles() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("printf 'é'"))
+    let second = Rule(trigger: .init(edge: .top, modifiers: []), action: .shell("true"))
+    let initial = Config(rules: [first, second])
+    try initial.encoded().write(to: file)
+    let browser = RuleBrowser(url: file)
+    var state = ConfigState()
+    state.apply(.success(initial))
+    browser.update(state)
+    var delivered = [Config]()
+    browser.onWriteResult = { result in
+        if case .success(let config) = result { delivered.append(config) }
+    }
+    browser.rename(first.trigger)
+    browser.setName("Renamed draft")
+    browser.delete(second)
+    #expect(browser.selectedDraft?.name == "Renamed draft")
+    browser.edit { $0.trigger.edge = .right }
+    browser.delete(second)
+    #expect(browser.selectedRule?.trigger.edge == .right)
+    browser.discard()
+    browser.newRule()
+    browser.delete(first)
+    #expect(browser.isCreating)
+    browser.discard()
+    #expect(try ConfigFile.read(from: file).get() == initial)
+
+    var edited = first
+    edited.action = .shell("printf 'e\u{301}'")
+    let external = Config(rules: [second, edited])
+    let bytes = try external.encoded()
+    try bytes.write(to: file)
+    browser.delete(first) // The watcher has not delivered the reorder and edit yet.
+    #expect(browser.saveError != nil)
+    #expect(browser.selectedRule == edited)
+    browser.delete(first) // The alert still refers to the old command with the same trigger.
+    #expect(try Data(contentsOf: file) == bytes)
+
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+    defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+    browser.delete(edited)
+    #expect(browser.saveError != nil)
+    #expect(browser.listedRules == external.rules)
+    #expect(browser.selectedRule == edited)
+    #expect(try Data(contentsOf: file) == bytes)
+    #expect(delivered == [external, external])
+}

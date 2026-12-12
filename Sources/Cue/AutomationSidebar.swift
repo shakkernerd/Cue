@@ -25,8 +25,8 @@ private extension Modifiers {
     }
 }
 
-private extension Trigger {
-    var edgeLabel: String { "\(edge.rawValue.capitalized) edge" }
+extension Trigger {
+    fileprivate var edgeLabel: String { "\(edge.rawValue.capitalized) edge" }
 
     var gestureLabel: String {
         let names = modifiers.description.replacingOccurrences(of: "+", with: " + ").capitalized
@@ -79,6 +79,10 @@ struct AutomationMenu: View {
         Button("Rename", systemImage: "pencil") { browser.rename(rule.trigger) }
         Button("Duplicate", systemImage: "plus.square.on.square") { browser.duplicate(rule) }
             .disabled(!browser.canDuplicate)
+        Button("Delete…", systemImage: "trash", role: .destructive) {
+            browser.deletionTarget = rule
+        }
+        .disabled(!browser.canDelete)
     }
 }
 
