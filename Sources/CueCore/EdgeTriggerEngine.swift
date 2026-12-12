@@ -23,6 +23,13 @@ public struct EdgeTriggerEngine: Sendable {
     /// Edges that fired and have not been left since.
     public private(set) var spent: Set<Edge> = []
 
+    /// Keep tracking departures from spent edges during a pause, but discard any unfinished arrival.
+    var isPaused = false {
+        didSet {
+            if isPaused { pending = nil }
+        }
+    }
+
     public init(rules: [Rule], dwell: Double = defaultDwell) {
         self.rules = rules
         self.dwell = dwell
@@ -42,7 +49,7 @@ public struct EdgeTriggerEngine: Sendable {
         if let pending, !(edges.contains(pending.rule.trigger.edge) && modifiers == pending.rule.trigger.modifiers) {
             self.pending = nil
         }
-        guard pending == nil else { return }
+        guard !isPaused, pending == nil else { return }
         if let rule = rules.first(where: { rule in
             let edge = rule.trigger.edge
             return edges.contains(edge) && !spent.contains(edge) && modifiers == rule.trigger.modifiers

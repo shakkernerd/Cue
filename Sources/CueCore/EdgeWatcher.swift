@@ -45,6 +45,15 @@ public final class EdgeWatcher {
 
     public var pending: EdgeTriggerEngine.Pending? { engine.pending }
 
+    /// Pause belongs to this live watcher, independent of the loaded rules and the event tap.
+    package var isPaused: Bool {
+        get { engine.isPaused }
+        set {
+            engine.isPaused = newValue
+            schedule()
+        }
+    }
+
     public func setRules(_ rules: [Rule]) {
         engine.setRules(rules)
         schedule()
