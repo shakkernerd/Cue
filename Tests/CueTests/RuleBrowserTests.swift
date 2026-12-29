@@ -414,7 +414,7 @@ func creatingARulePreservesItsSiblingsAndSelection(populated: Bool) throws {
 private func observeDeniedAccess(_ browser: RuleBrowser) {
     let watcher = EdgeWatcher(rules: [], environment: .init(
         layout: { DisplayLayout(frames: []) }, currentInput: { (.zero, []) }), fire: { _ in })
-    browser.onWriteResult = { [weak browser] result in
+    browser.onConfigResult = { [weak browser] result in
         guard case .success(let saved) = result else { return }
         watcher.setRules(saved.rules)
         browser?.watchingStatus = WatchingStatus(saved: saved.rules.count, enabled: watcher.enabledCount,
@@ -630,11 +630,11 @@ private func observeDeniedAccess(_ browser: RuleBrowser) {
     var live = ConfigState()
     live.apply(ConfigFile.read(from: file))
     browser.update(live)
-    browser.onWriteResult = { result in
+    browser.onConfigResult = { result in
         live.apply(result)
         browser.update(live)
     }
-    defer { browser.onWriteResult = nil }
+    defer { browser.onConfigResult = nil }
     browser.edit { $0.trigger.edge = .right }
     browser.setName("Draft name")
     for index in saved.rules.indices.reversed() {
@@ -738,22 +738,31 @@ private func observeDeniedAccess(_ browser: RuleBrowser) {
     live.apply(.success(Config(rules: [first, second])))
     let browser = RuleBrowser(url: file)
     browser.update(live)
+    browser.onConfigResult = { live.apply($0) }
 
     browser.newRule()
     browser.navigate(.saved(second.trigger))
-    try Config(rules: [second, first]).encoded().write(to: file)
-    live.apply(ConfigFile.read(from: file))
-    browser.update(live)
+    let reordered = try Config(rules: [second, first]).encoded()
+    try reordered.write(to: file)
     #expect(browser.resolveNavigation(.discard))
     #expect(browser.selectedRule == second)
+    #expect(live.rules == [second, first] && browser.config == live)
+    #expect(try Data(contentsOf: file) == reordered)
 
     browser.edit { $0.trigger.edge = .bottom }
+    browser.showsJSON = true
+    let draftJSON = try browser.candidate?.encoded()
     browser.navigate(.saved(first.trigger))
-    try Config(rules: [second]).encoded().write(to: file) // Before watcher delivery.
+    let remaining = try Config(rules: [second]).encoded()
+    try remaining.write(to: file)
     #expect(!browser.resolveNavigation(.discard))
+    #expect(live.rules == [second] && browser.config == live)
     #expect(browser.hasExternalChanges)
     #expect(browser.pendingNavigation == nil)
     #expect(browser.selection == second.trigger && browser.selectedRule?.trigger.edge == .bottom)
+    #expect(browser.showsJSON)
+    #expect(try browser.candidate?.encoded() == draftJSON)
+    #expect(try Data(contentsOf: file) == remaining)
     browser.navigate(.quit)
     #expect(!browser.resolveNavigation(.save))
     #expect(browser.isDirty)
@@ -761,6 +770,37 @@ private func observeDeniedAccess(_ browser: RuleBrowser) {
     #expect(browser.resolveNavigation(.discard))
     #expect(!browser.isDirty)
     #expect(try ConfigFile.read(from: file).get().rules == [second])
+}
+
+@MainActor
+@Test(arguments: [nil, Data("{".utf8)] as [Data?])
+func pendingDiscardPublishesReadFailureAndKeepsTheDraft(_ invalidBytes: Data?) throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let first = Rule(trigger: .init(edge: .left, modifiers: []), action: .shell("first"))
+    let second = Rule(trigger: .init(edge: .top, modifiers: []), action: .shell("second"))
+    var live = ConfigState()
+    live.apply(.success(Config(rules: [first, second])))
+    let browser = RuleBrowser(url: file)
+    browser.update(live)
+    browser.onConfigResult = { live.apply($0) }
+
+    browser.setName("Unsaved first")
+    browser.showsJSON = true
+    browser.navigate(.saved(second.trigger))
+    let draft = try #require(browser.candidate)
+    if let invalidBytes { try invalidBytes.write(to: file) }
+
+    #expect(!browser.resolveNavigation(.discard))
+    #expect(live.error != nil && live.rules == [first, second] && browser.config == live)
+    #expect(browser.pendingNavigation == nil)
+    #expect(browser.isDirty && browser.showsJSON && browser.selection == first.trigger)
+    #expect(browser.candidate == draft)
+    if let invalidBytes {
+        #expect(try Data(contentsOf: file) == invalidBytes)
+    } else {
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
 }
 
 @MainActor
@@ -892,7 +932,7 @@ private func observeDeniedAccess(_ browser: RuleBrowser) {
             layout: { DisplayLayout(frames: [CGRect(x: 0, y: 0, width: 100, height: 100)]) },
             currentInput: { (edge, .control) }
         ), fire: { _ in Issue.record("Deleted rule fired") })
-    browser.onWriteResult = { result in
+    browser.onConfigResult = { result in
         if case .success(let config) = result { watcher.setRules(config.rules) }
     }
     watcher.pointerMoved(to: edge, delta: .init(dx: 4, dy: 0), modifiers: .control)
@@ -931,7 +971,7 @@ private func observeDeniedAccess(_ browser: RuleBrowser) {
     state.apply(.success(initial))
     browser.update(state)
     var delivered = [Config]()
-    browser.onWriteResult = { result in
+    browser.onConfigResult = { result in
         if case .success(let config) = result { delivered.append(config) }
     }
     browser.rename(first.trigger)

@@ -117,8 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             config: config, url: configURL, emptyState: emptyState, menuDelegate: self,
             resume: { [weak self] in self?.setPaused(false) },
             allowAccessibility: { [weak self] in self?.allowAccessibility() })
-        // A pending dwell can expire before the file watcher delivers an editor save.
-        editor.browser.onWriteResult = { [weak self] result in self?.apply(result, force: false) }
+        // A pending dwell can expire before the file watcher delivers a change the editor already saw.
+        editor.browser.onConfigResult = { [weak self] result in self?.apply(result, force: false) }
         ruleEditor = editor
         checkAccessibility()
         NSApp.activate(ignoringOtherApps: true)

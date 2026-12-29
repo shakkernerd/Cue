@@ -50,7 +50,7 @@ enum AutomationSelection: Hashable {
 @MainActor @Observable
 final class RuleBrowser {
     private let url: URL
-    var onWriteResult: ((Result<Config, ConfigError>) -> Void)?
+    var onConfigResult: ((Result<Config, ConfigError>) -> Void)?
     private(set) var config = ConfigState()
     private var original: Config?
     private var draft: RuleDraft?
@@ -206,8 +206,8 @@ final class RuleBrowser {
             guard !isDirty else { return false }
         case .discard:
             if destination != .quit {
-                // A watcher notification may still be queued while the alert is up.
-                config.apply(ConfigFile.read(from: url))
+                // Publish the saved state even if it prevents the requested navigation.
+                rereadConfig()
                 guard config.error == nil else { return false }
                 if destination == .new && availableTrigger == nil { return false }
                 if case .saved(let trigger, _) = destination,
@@ -408,14 +408,10 @@ final class RuleBrowser {
         do {
             try ConfigFile.save(candidate, replacing: original, at: url)
             config.apply(.success(candidate))
-            onWriteResult?(.success(candidate))
+            onConfigResult?(.success(candidate))
             return true
         } catch {
-            let latest = ConfigFile.read(from: url)
-            var state = config
-            state.apply(latest)
-            update(state)
-            onWriteResult?(latest)
+            rereadConfig()
             if error is ConfigFile.SaveConflict {
                 if !isDirty { saveError = "The config changed on disk. Check the automation and try again." }
             } else if config.error == nil {
@@ -423,5 +419,13 @@ final class RuleBrowser {
             }
             return false
         }
+    }
+
+    private func rereadConfig() {
+        let result = ConfigFile.read(from: url)
+        var state = config
+        state.apply(result)
+        update(state)
+        onConfigResult?(result)
     }
 }
