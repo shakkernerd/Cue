@@ -43,7 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fire: { [unowned self] rule in perform(rule) }
     )
 
-    private lazy var tap = EventTap(onMove: { [unowned self] event in pointerMoved(event) })
+    private lazy var tap = EventTap(
+        onMove: { [unowned self] event in pointerMoved(event) },
+        onInterruption: { [unowned self] in refreshWatching(menu: openMenu, tapInterrupted: true) }
+    )
 
     private lazy var configWatcher = ConfigWatcher(url: configURL, queue: .main) { [weak self] in
         MainActor.assumeIsolated { self?.reloadConfig(force: false) }
@@ -163,18 +166,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Explicit menu requests (also after a config change) always rebuild the menu. The timer
     /// refreshes an open menu only on a transition, without re-entering menuNeedsUpdate.
-    private func refreshWatching(menu: NSMenu? = nil) {
+    private func refreshWatching(menu: NSMenu? = nil, tapInterrupted: Bool = false) {
         let trusted = AXIsProcessTrusted()
         let enabled = watcher.enabledCount
         var running = tap.isRunning
-        if watcher.pending != nil && (!running || !trusted) {
+        if watcher.pending != nil && (tapInterrupted || !running || !trusted) {
             // Discard a dwell from a lost tap even when the immediate retry succeeds.
             watcher.setRules(config.rules)
         }
+        // After an interrupted tap tries to re-enable itself, leave further retries to the poll or menu.
         if !trusted || !watcher.needsPointerEvents {
             tap.stop()
             running = false
-        } else if !running && enabled > 0 && !watcher.isPaused {
+        } else if !tapInterrupted && !running && enabled > 0 && !watcher.isPaused {
             running = tap.start()
             if running {
                 log.info("watching \(self.layout.frames.map { NSStringFromRect($0) }, privacy: .public)")

@@ -5,11 +5,13 @@ import CoreGraphics
 @MainActor
 final class EventTap {
     private let onMove: @MainActor (CGEvent) -> Void
+    private let onInterruption: @MainActor () -> Void
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
 
-    init(onMove: @escaping @MainActor (CGEvent) -> Void) {
+    init(onMove: @escaping @MainActor (CGEvent) -> Void, onInterruption: @escaping @MainActor () -> Void) {
         self.onMove = onMove
+        self.onInterruption = onInterruption
     }
 
     var isRunning: Bool {
@@ -55,6 +57,7 @@ final class EventTap {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let port { CGEvent.tapEnable(tap: port, enable: true) }
+            onInterruption()
         default:
             onMove(event)
         }
