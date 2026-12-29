@@ -47,7 +47,7 @@ Open the status in the editor title bar or click Cue in the menu bar. **Watching
 - **All off** means every saved automation is disabled. Turn one on in the sidebar.
 - **Paused** suspends all automations until you choose **Resume Cue** or quit.
 - **Needs access** means an enabled automation is waiting for [Accessibility](#allow-accessibility).
-- **Watching failed** means access is allowed but Cue couldn’t start listening. Cue retries automatically. Choose **Retry Watching** to try again immediately.
+- **Watching failed** means access is allowed but Cue can’t listen for gestures. Cue retries automatically. Choose **Retry Watching** to try again immediately.
 
 ## Launch at login
 
@@ -74,7 +74,7 @@ An enabled rule fires once per arrival when all four conditions hold.
 - **Exactly** the rule's modifier keys are held. Control + Option does not fire a Control rule. Caps Lock and Fn are ignored.
 - The pointer **rests** there for 150 ms, and the same modifiers are still held at the end of it. A quick pass over the edge does nothing.
 
-To fire the rule again, move the pointer off that edge and push into it again.
+If watching is interrupted during a gesture, push into the edge again after watching resumes. Once a rule fires, move the pointer off that edge before pushing into it again.
 
 ## Configure
 
