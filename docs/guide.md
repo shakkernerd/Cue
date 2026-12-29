@@ -80,7 +80,7 @@ To fire the rule again, move the pointer off that edge and push into it again.
 
 Open the Cue menu and choose **Manage Automations…** (⌘O) to open or return to the editor. The sidebar lists automations in file order. Each row shows a name above its trigger. Unnamed automations show the shortcut or **Shell command**. Select a row to see the full action. With the list focused, use the up and down arrows to move between automations.
 
-If you switch automations, choose **New automation** or quit Cue with an unsaved draft, choose **Save**, **Discard** or **Keep Editing**. A failed save leaves the draft open. If the automation you chose disappears from the file before you confirm, Cue keeps the draft open instead of switching to a different row.
+If you switch automations, choose **New automation** or quit Cue with an unsaved draft, choose **Save**, **Discard** or **Keep Editing**. A failed save leaves the draft open. When switching or creating an automation, **Discard** reads the latest file and updates the rules Cue watches. If the automation you chose has disappeared, Cue applies the updated rules and keeps your draft open. If the file is missing or invalid, Cue keeps your draft and the last working rules.
 
 Use the switch next to a saved automation to turn it off or back on. The change saves immediately, even while you edit another automation. Unsaved edits stay in the editor. Turning an automation off cancels a pending gesture and keeps its trigger reserved. **Try gesture** still works without running the action.
 
